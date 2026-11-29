@@ -91,11 +91,9 @@ const A0=[150,176];
 const standing=(o)=>{leg(o,[150,98],[152,138],A0)};
 function setLine(l,a,b){l.setAttribute('x1',a[0]);l.setAttribute('y1',a[1]);l.setAttribute('x2',b[0]);l.setAttribute('y2',b[1])}
 
-// Codo "hacia fuera y abajo": entre las dos soluciones del brazo elige la más baja y más lejos del tronco
-function elbowOut(S,W,l1,l2){return pick(S,W,l1,l2,(a,b)=>Math.abs(a[0]-150)+a[1]*1.5>Math.abs(b[0]-150)+b[1]*1.5)}
 // Jalón visto desde detrás del muñeco: se ve cómo se agarra la barra según el tipo de agarre
 function pulldownBack(grip){
-  const G={neutro:{x:11,txt:'Agarre neutro (asa en V): palmas enfrentadas',hand:'v'},supino:{x:22,txt:'Agarre supino: palmas hacia ti, a la anchura de los hombros',hand:'h'},ancho:{x:54,txt:'Agarre ancho: palmas al frente, más ancho que los hombros',hand:'h'}}[grip];
+  const G={neutro:{x:11,bot:-62,txt:'Agarre neutro (asa en V): palmas enfrentadas',hand:'v'},supino:{x:22,bot:-60,txt:'Agarre supino: palmas hacia ti, a la anchura de los hombros',hand:'h'},ancho:{x:54,bot:-42,txt:'Agarre ancho: palmas al frente, más ancho que los hombros',hand:'h'}}[grip];
   return mk('up',['TIRA','APRIETA','VUELVE'],['Baja los codos hacia los costados, 1 s','Aprieta los dorsales 1 s','Sube lento, 2 s · estira los dorsales'],{
     build(svg){const o={};label(svg,'Vista desde detrás',64,6);
       el(svg,'rect',{x:112,y:150,width:76,height:9,rx:4,fill:'#4a505a'});el(svg,'rect',{x:146,y:159,width:8,height:17,fill:'#3a3f47'});ground(svg);
@@ -108,7 +106,10 @@ function pulldownBack(grip){
       o.hL=el(svg,'rect',{rx:3,fill:'#e8ecf2'});o.hR=el(svg,'rect',{rx:3,fill:'#e8ecf2'});
       const y=170;el(svg,'line',{x1:150-G.x-3,y1:y,x2:150+G.x+3,y2:y,stroke:'#f2a93b','stroke-width':1.5});
       el(svg,'text',{x:150,y:182,fill:'#f2a93b','font-size':8.5,'text-anchor':'middle'}).textContent=G.txt;return o},
-    draw(o,u,tn){const SL=[128,70],y=16+u*68,WL=[150-G.x,y],E=elbowOut(SL,WL,36,26),SR=[300-SL[0],SL[1]],ER=[300-E[0],E[1]],WR=[300-WL[0],y];
+    // El codo recorre un arco SIEMPRE por fuera del hombro: de arriba y algo abierto (70°) a abajo y al costado (−50°). Antes se elegía
+    // entre las dos soluciones de la cinemática inversa y, en algunos fotogramas, el codo cruzaba al centro o salía disparado hacia arriba.
+    // La mano queda encima del codo, en la anchura del agarre (el antebrazo se acorta a la vista cuando va hacia delante: asa en V).
+    draw(o,u,tn){const SL=[128,70],al=(70-(70-G.bot)*ease(u))*D2R,E=[SL[0]-36*Math.cos(al),SL[1]-36*Math.sin(al)],y=E[1]-26,WL=[150-G.x,y],SR=[300-SL[0],SL[1]],ER=[300-E[0],E[1]],WR=[300-WL[0],y];
       pts(o.aL,[SL,E]);pts(o.fL,[E,WL]);pts(o.aR,[SR,ER]);pts(o.fR,[ER,WR]);
       const half=G.hand==='v'?[6,14]:[16,8];[[o.hL,WL],[o.hR,WR]].forEach(([h,W])=>{h.setAttribute('width',half[0]);h.setAttribute('height',half[1]);h.setAttribute('x',(W[0]-half[0]/2).toFixed(1));h.setAttribute('y',(W[1]-half[1]/2).toFixed(1))});
       const bx=G.hand==='v'?[WL[0]-4,WR[0]+4]:[WL[0]-16,WR[0]+16];setLine(o.bar,[bx[0],y-5],[bx[1],y-5]);

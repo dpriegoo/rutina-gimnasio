@@ -42,4 +42,19 @@ get('FeelAnim').keys().forEach(key => {
     assert(ph.textContent.length > 3, key + ': sin texto de fase');
   });
 });
+// 4) movimiento continuo: ningún punto salta entre dos instantes seguidos (240 por ciclo). Un codo o una rodilla que cambia de
+// solución de la cinemática inversa da saltos de decenas de píxeles (así se veía el jalón con los codos cruzados).
+const snap = svg => [...svg.querySelectorAll('polyline')].map(p => p.getAttribute('points').split(' ').map(q => q.split(',').map(Number)));
+get('FeelAnim').keys().forEach(key => {
+  let prev = null, worst = 0, at = 0;
+  for (let i = 0; i <= 240; i++) {
+    w.FEEL_FREEZE = i / 60;
+    const svg = w.document.createElementNS('http://www.w3.org/2000/svg', 'svg'); w.document.body.appendChild(svg);
+    get('FeelAnim').start(key, svg, w.document.createElement('div'), w.document.createElement('div'));
+    const cur = snap(svg); svg.remove();
+    if (prev) cur.forEach((pl, a) => pl.forEach((p, b) => { const q = prev[a] && prev[a][b]; if (q) { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > worst) { worst = d; at = i / 60; } } }));
+    prev = cur;
+  }
+  assert(worst <= 6, key + ': salto de ' + worst.toFixed(1) + ' px entre dos instantes seguidos (t = ' + at.toFixed(2) + ' s)');
+});
 console.log('OK feel: ' + names.size + ' ejercicios, ' + Object.keys(profiles).length + ' fichas, ' + get('FeelAnim').keys().length + ' animaciones');
