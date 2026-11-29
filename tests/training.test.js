@@ -133,6 +133,14 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     await w.undoLastAccept(id3); await sleep(30); w.eval('delete trainState[' + JSON.stringify(id3) + ']'); w.renderPlan(c3());
   }
 
+  // Core sin carga: 0 kg vale en el core (elevación de piernas) y sigue siendo un olvido en un ejercicio con carga
+  { w.openDay(1); const EXC = 'Elevación de piernas tumbado', cc = () => cardOf(EXC), idc = cc().querySelector('.log-form').id;
+    w.planPesoInput(idc, '0'); w.planPesoCommit(idc, cc().querySelector('.sr.act .sr-peso input.v'));
+    assert.strictEqual(w.eval('trainState')[idc].cur.peso, 0, 'el selector admite 0 kg');
+    const nc = w.weeklySeriesCount('Día 2 · Dorsales, bíceps y core', EXC); await w.eval('planDone')(idc); await sleep(30);
+    assert.strictEqual(w.weeklySeriesCount('Día 2 · Dorsales, bíceps y core', EXC), nc + 1, 'una serie de core a 0 kg se guarda');
+    w.openDay(0); }
+
   // ---------- 4) Cambio de máquina en un paso ----------
   card = cardOf('Aperturas en máquina'); const logId2 = card.querySelector('.log-form').id;
   assert(/Plan de hoy/.test(text(card.querySelector('.plan-head'))));

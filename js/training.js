@@ -243,7 +243,9 @@ function planDone(logId){
   const card = trainCard(logId), st = trainSt(logId); if (!card || !st.cur) return;
   const ex = card._ex, timed = isTimedExercise(ex.name), v = cardVariant(card), cur = st.cur;
   if (!(cur.reps > 0)) { showToast(timed ? 'Pon los segundos' : 'Pon las repeticiones'); return; }
-  if (!timed && !(cur.peso > 0)) { showToast('Pon la carga de la serie'); return; }
+  // El core (elevación de piernas, crunch…) se hace a menudo sin carga: 0 kg es válido ahí; en el resto, una carga de 0 es un olvido
+  const noLoadOk = !timed && prescriptionSpec(ex, v).cat === 'core';
+  if (!timed && !noLoadOk && !(cur.peso > 0)) { showToast('Pon la carga de la serie'); return; }
   const plan = rxPlan(ex, v);
   if (cur.idx === 0 && !deloadActive()) rxSavePlan(ex.name, v, plan);   // el plan que viste hoy: la próxima vez se mide lo conseguido contra lo previsto (en descarga no se guarda: el plan normal sigue donde estaba)
   st.peso = cur.peso; st.reps = {}; st.focus = 'go';
