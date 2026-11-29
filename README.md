@@ -74,6 +74,7 @@ versión con la que se cargó y, si no coinciden, se recarga una vez sola.
 
 ## Pruebas
 
+- **Reloj fijo:** las pruebas que arrancan la página (`tests/page-helper.js`) la ponen en un miércoles (2026-11-25, 12:00) para que no dependan del día en que se ejecutan; si una prueba necesita calcular fechas, que use `new w.Date()` (el reloj de la página) y no el de Node. `boot(file, { realClock: true })` usa el reloj real.
 - `tests/adapter.test.js`: el adaptador de Supabase contra una API simulada.
 - `tests/smoke.test.js`: arranca la página real en jsdom (con y sin sesión), elige día, recorre el carrusel, abre la hoja de progresión y navega entre vistas.
 - `tests/style.test.js`: contraste, tamaño mínimo de texto, escalas de tipografía/radios/colores, campos a 16 px, zoom bloqueado y que las animaciones respeten "reducir movimiento".

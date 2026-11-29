@@ -131,12 +131,12 @@ function parseCsv(t) {
   [...d.querySelectorAll('#exportCard button')].forEach(b => assert.strictEqual(b.getAttribute('type'), 'button'));
   assert(d.getElementById('expPreview').getAttribute('aria-live') === 'polite' && d.getElementById('expError').getAttribute('role') === 'alert');
   w.exportInit();
-  const today = w.localDateStr(); const t30 = new Date(); t30.setDate(t30.getDate() - 29);
+  const today = w.localDateStr(); const t30 = new w.Date(); t30.setDate(t30.getDate() - 29);
   assert.strictEqual(d.getElementById('expTo').value, today, 'por defecto hasta hoy'); assert.strictEqual(d.getElementById('expFrom').value, w.localDateStr(t30), 'y 30 días atrás');
   assert.strictEqual(d.getElementById('expShare').hidden, true, 'sin menú de compartir del sistema, el botón no aparece');
   // atajos
-  w.exportPreset('90'); const t90 = new Date(); t90.setDate(t90.getDate() - 89); assert.strictEqual(d.getElementById('expFrom').value, w.localDateStr(t90));
-  w.exportPreset('year'); assert.strictEqual(d.getElementById('expFrom').value, new Date().getFullYear() + '-01-01');
+  w.exportPreset('90'); const t90 = new w.Date(); t90.setDate(t90.getDate() - 89); assert.strictEqual(d.getElementById('expFrom').value, w.localDateStr(t90));
+  w.exportPreset('year'); assert.strictEqual(d.getElementById('expFrom').value, new w.Date().getFullYear() + '-01-01');
   w.exportPreset('all'); assert.strictEqual(d.getElementById('expFrom').value, '2026-09-30', '"Todo" empieza en tu primer registro (y no cuenta los de otro perfil)'); assert.strictEqual(d.getElementById('expTo').value, today);
   // vista previa y validación
   const set = (f, t) => { d.getElementById('expFrom').value = f; d.getElementById('expTo').value = t; w.exportRefresh(); };
@@ -194,7 +194,7 @@ function parseCsv(t) {
   w.fetchSheetData = async () => ({ ok: false }); assert.strictEqual(J(await w.exportFetchFresh()).fresh, false, 'una respuesta que no es una lista se ignora');
   // al abrir Métricas: solo se vuelve a descargar si los datos son viejos
   let freshCalls = 0; w.exportFetchFresh = async () => { freshCalls++; return { fresh: false }; };
-  w._lastSyncAt = Date.now(); w.exportInit(); assert.strictEqual(freshCalls, 0, 'datos recientes: no se vuelve a descargar'); w._lastSyncAt = Date.now() - 5 * 60e3; w.exportInit(); assert.strictEqual(freshCalls, 1, 'datos viejos: se refrescan al abrir la tarjeta');
+  w._lastSyncAt = w.Date.now(); w.exportInit(); assert.strictEqual(freshCalls, 0, 'datos recientes: no se vuelve a descargar'); w._lastSyncAt = w.Date.now() - 5 * 60e3; w.exportInit(); assert.strictEqual(freshCalls, 1, 'datos viejos: se refrescan al abrir la tarjeta');
   assert(/exportInit\(\)/.test(w.eval('setView.toString()')), 'abrir Métricas inicializa la tarjeta');
 
   console.log('OK exportar: rango, formatos md/csv/json, ida y vuelta sin pérdidas, tarjeta de Métricas y datos frescos');

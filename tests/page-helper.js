@@ -17,6 +17,11 @@ async function boot(file,{logged,versionOverride}){
     if(url.includes('/rpc/partner_week_volume'))return R(1234);
     if(url.includes('version.json'))return R({version:versionOverride||'x'});
     return new Response(null,{status:201});};
+  // Reloj fijo en la página (miércoles 2026-11-25, 12:00; avanza con el tiempo real): las pruebas no dependen del día en que se ejecutan
+  // (en domingo la semana ya está cerrada y varias comprobaciones de «esta semana» fallaban). Con { realClock: true } se usa el reloj real.
+  if(!(arguments[1]&&arguments[1].realClock)){const RD=w.Date,off=new Date(2026,10,25,12,0,0).getTime()-RD.now();
+    class FD extends RD{constructor(...a){if(a.length===0)super(RD.now()+off);else super(...a);}static now(){return RD.now()+off;}}
+    w.Date=FD;}
   w.Response=Response;w.Headers=Headers;w.Request=Request;
   w.Chart=function(){this.destroy=()=>{};this.update=()=>{}};
   w.google={accounts:{id:{initialize(){},renderButton(){},prompt(){}}}};

@@ -153,8 +153,9 @@ const assert = require('assert');
   // 11) El archivo único para pegar en el editor de Supabase: al día y funcionando
   const fs = require('fs'), path = require('path'), vm = require('vm'), nodeModule = require('module');
   const { bundle } = require('../tools/bundle-coach.js');
-  const single = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'coach-single-file.ts'), 'utf8');
-  assert.strictEqual(single, bundle(), 'supabase/coach-single-file.ts está desactualizado: ejecuta npm run bundle:coach');
+  const eol = t => t.split('\r\n').join('\n');   // Git en Windows deja el archivo con CRLF; el contenido es el mismo
+  const single = eol(fs.readFileSync(path.join(__dirname, '..', 'supabase', 'coach-single-file.ts'), 'utf8'));
+  assert.strictEqual(single, eol(bundle()), 'supabase/coach-single-file.ts está desactualizado: ejecuta npm run bundle:coach');
   assert(!/^export /m.test(single) && !/from '\.\/handler/.test(single), 'sin exports ni imports locales: es un solo archivo');
   assert.strictEqual((single.match(/^import /gm) || []).length, 1, 'un único import (supabase-js)');
   const js = nodeModule.stripTypeScriptTypes(single).replace(/^import .*$/m, '');     // TypeScript -> JavaScript (sin tipos) y sin el import
