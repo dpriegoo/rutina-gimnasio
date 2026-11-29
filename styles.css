@@ -1514,6 +1514,11 @@
   /* Descanso entre series */
   .restcard{position:fixed; left:12px; right:12px; bottom:calc(var(--sess-h) + env(safe-area-inset-bottom, 0px) + 10px); z-index:69; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:16px; background:var(--sel-bg); border:1px solid var(--blue); box-shadow:0 8px 24px rgba(0,0,0,0.5);}
   .restcard[hidden]{display:none;}
+  /* Minimizado: solo el anillo con el tiempo, en una esquina; se puede arrastrar y al tocarlo se abre */
+  .restcard.mini{left:auto; right:12px; width:auto; padding:5px; gap:0; border-radius:99px; flex-wrap:nowrap; touch-action:none; cursor:grab; -webkit-user-select:none; user-select:none;}
+  .restcard.mini .rc-text, .restcard.mini .rc-btns, .restcard.mini .rc-rir{display:none;}
+  .restcard.mini.pend::after{content:""; position:absolute; top:0; right:0; width:14px; height:14px; border-radius:50%; background:var(--amber); border:2px solid var(--sel-bg);}
+  .restcard.dragging{cursor:grabbing; box-shadow:0 12px 32px rgba(0,0,0,0.6);}
   .restcard.fin{border-color:var(--green);}
   .rc-ring{position:relative; width:56px; height:56px; flex:none;}
   .rc-ring svg{width:100%; height:100%; transform:rotate(-90deg);}

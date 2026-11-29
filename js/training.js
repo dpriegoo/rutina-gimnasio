@@ -264,11 +264,69 @@ function planDone(logId){
 // ---------- Descanso ----------
 let restState = null, restHideTimer = null, restInterval = null;
 function restEl(id){ return document.getElementById(id); }
+
+// ---------- Minimizar y mover el descanso ----------
+// La tarjeta de descanso tapa la parte baja de la pantalla (y con ella, p. ej., la gráfica del ejercicio). Se puede MINIMIZAR a un
+// círculo con el tiempo (botón «−»; al tocar el círculo se vuelve a abrir) y, minimizada, ARRASTRAR a donde no moleste. Se recuerda
+// en el dispositivo; con un punto ámbar avisa de que falta anotar el RIR de la serie.
+let restMini = false, restPos = null;
+try { restMini = localStorage.getItem('restMini') === '1'; const p = JSON.parse(localStorage.getItem('restPos') || 'null'); if (p && isFinite(p.x) && isFinite(p.y)) restPos = p; } catch (e) {}
+function restApplyMini(){
+  const card = restEl('restCard'); if (!card) return;
+  card.classList.toggle('mini', restMini);
+  if (restMini && restPos) { card.style.left = restPos.x + 'px'; card.style.top = restPos.y + 'px'; card.style.right = 'auto'; card.style.bottom = 'auto'; restClampPos(card); }
+  else { card.style.left = card.style.top = card.style.right = card.style.bottom = ''; }
+  card.setAttribute('aria-expanded', String(!restMini));
+  if (restMini) { card.setAttribute('tabindex', '0'); card.setAttribute('aria-label', 'Descanso minimizado: toca para abrirlo'); } else card.removeAttribute('tabindex');
+}
+function restMinimize(on){
+  restMini = !!on;
+  try { localStorage.setItem('restMini', restMini ? '1' : '0'); } catch (e) {}
+  restApplyMini();
+}
+// Que el círculo no se salga de la pantalla (por ejemplo, tras girar el móvil)
+function restClampPos(card){
+  const w = window.innerWidth, h = window.innerHeight, r = card.getBoundingClientRect();
+  const x = Math.max(4, Math.min(w - r.width - 4, r.left)), y = Math.max(4, Math.min(h - r.height - 4, r.top));
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+}
+let _restDrag = null;
+function restDragStart(e){
+  const card = restEl('restCard'); if (!card || !restMini || (e.button !== undefined && e.button > 0)) return;
+  const r = card.getBoundingClientRect();
+  _restDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+  try { card.setPointerCapture(e.pointerId); } catch (er) {}
+  card.addEventListener('pointermove', restDragMove); card.addEventListener('pointerup', restDragEnd); card.addEventListener('pointercancel', restDragEnd);
+}
+function restDragMove(e){
+  const d = _restDrag, card = restEl('restCard'); if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+  if (!d.moved && Math.hypot(dx, dy) < 8) return;   // por debajo de 8 px es un toque, no un arrastre
+  d.moved = true; card.classList.add('dragging');
+  card.style.left = (d.ox + dx) + 'px'; card.style.top = (d.oy + dy) + 'px'; card.style.right = 'auto'; card.style.bottom = 'auto';
+  restClampPos(card);
+}
+function restDragEnd(e){
+  const d = _restDrag, card = restEl('restCard'); if (!d || !card) return;
+  card.removeEventListener('pointermove', restDragMove); card.removeEventListener('pointerup', restDragEnd); card.removeEventListener('pointercancel', restDragEnd);
+  try { card.releasePointerCapture(d.id); } catch (er) {}
+  card.classList.remove('dragging'); _restDrag = null;
+  if (d.moved) {
+    const r = card.getBoundingClientRect(); restPos = { x: Math.round(r.left), y: Math.round(r.top) };
+    try { localStorage.setItem('restPos', JSON.stringify(restPos)); } catch (er) {}
+  } else if (e.type === 'pointerup') restMinimize(false);   // un toque en el círculo lo abre
+}
+// Teclado: el círculo se abre con Intro o espacio
+document.addEventListener('keydown', e => {
+  const card = restEl('restCard');
+  if (card && restMini && !card.hidden && (e.key === 'Enter' || e.key === ' ') && document.activeElement === card) { e.preventDefault(); restMinimize(false); }
+});
 function restStart(sec, sub, setId){
   restState = { end: Date.now() + sec * 1000, total: sec, sub: sub || '', setId: setId || null, rir: null };
   const card = restEl('restCard'); if (!card) return;
   clearTimeout(restHideTimer);
   card.hidden = false; card.classList.remove('fin');
+  restApplyMini();
   restEl('rcTitle').textContent = 'Descanso'; restEl('rcSub').textContent = restState.sub;
   const rr = restEl('rcRir'); if (rr) { rr.hidden = !setId; rr.classList.remove('picked'); if (setId) rr.querySelector('.rir-chips').innerHTML = rirChipsHtml(null, 'rirPick'); }   // anotar el RIR de la serie que acabas de hacer (opcional)
   clearInterval(restInterval); restInterval = setInterval(restTick, 250); restTick();
@@ -279,7 +337,8 @@ function restTick(){
   const m = Math.floor(left / 60), s = left % 60;
   restEl('rcTime').textContent = m + ':' + String(s).padStart(2, '0');
   restEl('rcProg').style.strokeDashoffset = String(Math.max(0, Math.min(100, 100 * (1 - (restState.end - Date.now()) / (restState.total * 1000)))));
-  card.setAttribute('aria-label', 'Descanso: quedan ' + left + ' segundos');
+  card.setAttribute('aria-label', 'Descanso' + (restMini ? ' minimizado' : '') + ': quedan ' + left + ' segundos');
+  card.classList.toggle('pend', !!(restState.setId && restState.rir === null));
   if (left <= 0) restFinish();
 }
 function restFinish(){

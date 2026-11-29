@@ -23,6 +23,11 @@ function dims(svg,xs,txt){const y=50;el(svg,'line',{x1:xs[0],y1:y,x2:xs[1],y2:y,
 function outwardElbow(S,W,l1,l2){const a=twoBone(S,W,l1,l2,1),b=twoBone(S,W,l1,l2,-1);return a[0]<b[0]?a:b}
 function armPair(o,S,wx,wy,l1,l2){const W=[wx,wy];const E=outwardElbow(S,W,l1,l2);
  pts(o.upL,[S,E]);pts(o.foL,[E,W]);pts(o.upR,[[300-S[0],S[1]],[300-E[0],E[1]]]);pts(o.foR,[[300-E[0],E[1]],[300-W[0],W[1]]])}
+// Presses: arriba el brazo queda recto (codo a mitad de camino); abajo el antebrazo queda VERTICAL, con la muñeca encima del codo
+// (lo que hay que enseñar). En estas vistas el brazo apunta en parte hacia el suelo o hacia atrás, así que su largo aparente cambia.
+const lerpP=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+function pressElbow(S,W,u,drop){const top=[(S[0]+W[0])/2-2,(S[1]+W[1])/2],bot=[W[0]-2,W[1]+drop];return lerpP(top,bot,ease(u))}
+function armPairE(o,S,E,W){pts(o.upL,[S,E]);pts(o.foL,[E,W]);pts(o.upR,[[300-S[0],S[1]],[300-E[0],E[1]]]);pts(o.foR,[[300-E[0],E[1]],[300-W[0],W[1]]])}
 function dumbbell(svg){const g=el(svg,'g',{});el(g,'rect',{x:-16,y:-3,width:32,height:6,rx:3,fill:'#9aa2ad'});el(g,'rect',{x:-24,y:-11,width:10,height:22,rx:3,fill:'#3a3f47',stroke:'#7c8490'});el(g,'rect',{x:14,y:-11,width:10,height:22,rx:3,fill:'#3a3f47',stroke:'#7c8490'});return g}
 function place(g,x,y){g.setAttribute('transform','translate('+x.toFixed(1)+','+y.toFixed(1)+')')}
 function headView(svg){el(svg,'text',{x:150,y:24,fill:'#7c8490','font-size':9,'text-anchor':'middle'}).textContent='Vista desde detrás de la cabeza'}
@@ -125,7 +130,7 @@ const ANIMS={
    o.pl=el(svg,'rect',{x:44,width:11,height:46,rx:3,fill:'#3a3f47',stroke:'#7c8490'});o.pr=el(svg,'rect',{x:245,width:11,height:46,rx:3,fill:'#3a3f47',stroke:'#7c8490'});
    o.hl=el(svg,'rect',{x:80,width:16,height:12,rx:5,fill:'#e8ecf2'});o.hr=el(svg,'rect',{x:204,width:16,height:12,rx:5,fill:'#e8ecf2'});
    dims(svg,[88,212],'Agarre: algo más ancho que los hombros');return o},
-  draw(o,u,tn){const yb=78+u*46;armPair(o,[100,132],88,yb,42,36);
+  draw(o,u,tn){const yb=78+u*46,S=[100,132],W=[88,yb];armPairE(o,S,pressElbow(S,W,u,28),W);
    o.bar.setAttribute('y1',yb);o.bar.setAttribute('y2',yb);o.pl.setAttribute('y',yb-23);o.pr.setAttribute('y',yb-23);o.hl.setAttribute('y',yb-6);o.hr.setAttribute('y',yb-6);
    o.glowL.setAttribute('opacity',tn.toFixed(2));o.glowR.setAttribute('opacity',tn.toFixed(2))}},
  incline:{vb:'28 14 244 172',cycle:4,phases:[[0,2,'BAJA','Controlado, 2 s · estira bajo la clavícula'],[2,3,'PAUSA','1 s · mancuernas a la altura del pecho alto'],[3,4,'EMPUJA','1 s · junta las manos arriba']],
@@ -140,7 +145,7 @@ const ANIMS={
    o.upL=limb(svg,10);o.foL=limb(svg,8);o.upR=limb(svg,10);o.foR=limb(svg,8);
    o.dl=dumbbell(svg);o.dr=dumbbell(svg);
    const t=el(svg,'text',{x:150,y:26,fill:'#7c8490','font-size':9,'text-anchor':'middle'});t.textContent='Banco a 30-45° · vista desde detrás de la cabeza';return o},
-  draw(o,u,tn){const yb=58+u*64;const xw=128-u*38;armPair(o,[100,130],xw,yb,42,36);
+  draw(o,u,tn){const yb=58+u*64,xw=128-u*38,S=[100,130],W=[xw,yb];armPairE(o,S,pressElbow(S,W,u,28),W);
    place(o.dl,xw,yb);place(o.dr,300-xw,yb);o.glowL.setAttribute('opacity',tn.toFixed(2));o.glowR.setAttribute('opacity',tn.toFixed(2))}},
  row:{vb:'20 6 235 178',cycle:4,phases:[[0,1,'TIRA','Codos atrás y abajo, 1 s'],[1,2,'APRIETA','Junta omóplatos, 1 s'],[2,4,'VUELVE','Lento, 2 s · estira el dorsal']],
   u:t=>t<1?ease(t):t<2?1:1-ease((t-2)/2),
@@ -169,7 +174,7 @@ const ANIMS={
      frontArms(o,S,E,W);place(o.dl,W[0],W[1]);place(o.dr,300-W[0],W[1]);o.gl.setAttribute('opacity',tn.toFixed(2));o.gr.setAttribute('opacity',tn.toFixed(2))}}),
  shpress:mk('down',['BAJA','PAUSA','EMPUJA'],['Baja controlado hasta la altura de las orejas','1 s sin rebotar','Empuja arriba sin bloquear los codos'],{
    build(svg){const o={};frontFig(svg,o);label(svg,'Vista de frente',62);return o},
-   draw(o,u,tn){const S=[122,58],W=[120-u*16,-4+u*58],E=pick(S,W,36,34,minX);frontArms(o,S,E,W);o.gl.setAttribute('opacity',tn.toFixed(2));o.gr.setAttribute('opacity',tn.toFixed(2))}}),
+   draw(o,u,tn){const S=[122,58],W=[120-u*18,-4+u*54],E=pressElbow(S,W,u,32);frontArms(o,S,E,W);o.gl.setAttribute('opacity',tn.toFixed(2));o.gr.setAttribute('opacity',tn.toFixed(2))}}),
  curl:mk('up',['SUBE','APRIETA','BAJA'],['Sube sin balancear, codo pegado, 1 s','Aprieta el bíceps 1 s','Baja lento, 2 s · extiende casi del todo'],{
    build(svg){const o={};ground(svg);sideFig(svg,o);o.bar=BAR(svg);return o},
    draw(o,u,tn){const H=[150,98],S=[150,50],E=add(S,2,30),W=pol(E,28,90-(8+u*138));leg(o,H,[152,138],A0);body(o,H,S);arm(o,S,E,W);mv(o.bar,W);glowSeg(o,S,E,-7,6,tn)}}),
@@ -190,8 +195,9 @@ const ANIMS={
    build(svg){const o={};ground(svg);el(svg,'circle',{cx:205,cy:-6,r:5,fill:'#7c8490'});o.cable=ln(svg,[205,-6],[190,20],2,'#7c8490');sideFig(svg,o);o.bar=BAR(svg);return o},
    draw(o,u,tn){const H=[150,98],S=[157,50],ps=(150-125*u)*D2R,W=[S[0]+62*Math.sin(ps),S[1]+62*Math.cos(ps)],M=[(S[0]+W[0])/2+3,(S[1]+W[1])/2],E=M;leg(o,H,[152,138],A0);body(o,H,S);arm(o,S,E,W);mv(o.bar,W);setLine(o.cable,[205,-6],W);glowSeg(o,H,S,-9,8,tn)}}),
  squat:mk('down',['BAJA','PAUSA','SUBE'],['Baja controlado, rodillas hacia los pies, 2 s','1 s abajo sin rebotar','Empuja el suelo con todo el pie'],{
-   build(svg){const o={};ground(svg);sideFig(svg,o,true);o.bar=BAR(svg);return o},
-   draw(o,u,tn){const H=[150-26*u,98+36*u],K=pick(H,A0,40,38,maxX),th=u*42*D2R,S=[H[0]+48*Math.sin(th),H[1]-48*Math.cos(th)];leg(o,H,K,A0);body(o,H,S);mv(o.bar,add(S,-3,-3));glowSeg(o,H,K,-7,7,tn)}}),
+   build(svg){const o={};ground(svg);sideFig(svg,o);o.bar=BAR(svg);return o},
+   // la barra va sobre la parte alta de la espalda y se mantiene encima del medio del pie; las manos la sujetan y los codos apuntan abajo y atrás
+   draw(o,u,tn){const H=[150-26*u,98+36*u],K=pick(H,A0,40,38,maxX),th=u*42*D2R,S=[H[0]+48*Math.sin(th),H[1]-48*Math.cos(th)],B=add(S,-4,-3);leg(o,H,K,A0);body(o,H,S);arm(o,add(S,-2,2),add(S,-15,17),add(B,1,0));mv(o.bar,B);glowSeg(o,H,K,-7,7,tn)}}),
  lunge:mk('down',['BAJA','PAUSA','SUBE'],['Baja en vertical, rodilla trasera al suelo, 2 s','1 s abajo','Empuja con el talón delantero'],{
    build(svg){const o={};ground(svg);sideFig(svg,o);o.leg2T=limb(svg,10,'#7c8490');o.leg2S=limb(svg,9,'#7c8490');o.bar=BAR(svg);return o},
    draw(o,u,tn){const H=[148,104+34*u],A1=[178,176],A2=[112,176],K1=pick(H,A1,40,38,maxX),K2=pick(H,A2,40,38,maxY),S=add(H,0,-48);
@@ -200,8 +206,8 @@ const ANIMS={
    build(svg){const o={};ground(svg);sideFig(svg,o);o.bar=BAR(svg);return o},
    draw(o,u,tn){const H=[150-22*u,98+4*u],K=[152,136],th=u*68*D2R,S=[H[0]+48*Math.sin(th),H[1]-48*Math.cos(th)],W=add(S,4,56);leg(o,H,K,A0);body(o,H,S);arm(o,S,add(S,3,28),W);mv(o.bar,W);glowSeg(o,H,K,7,7,tn)}}),
  legpress:mk('down',['BAJA','PAUSA','EMPUJA'],['Dobla las rodillas hasta unos 90°, 2 s','1 s sin despegar la espalda','Empuja con todo el pie, sin bloquear'],{
-   build(svg){const o={};ground(svg);ln(svg,[88,138],[52,86],8,'#4a505a');ln(svg,[120,160],[248,48],2,'#3a3f47');sideFig(svg,o,true);o.plat=ln(svg,[0,0],[0,0],8,'#9aa2ad');return o},
-   draw(o,u,tn){const H=[100,128],S=[66,94],L=76-46*u,A=[H[0]+L*.77,H[1]-L*.64],K=pick(H,A,40,38,minY);leg(o,H,K,A);pts(o.foot,[A,A]);body(o,H,S);setLine(o.plat,add(A,-9,-11),add(A,9,11));glowSeg(o,H,K,-7,7,tn)}}),
+   build(svg){const o={};ground(svg);ln(svg,[88,138],[52,86],8,'#4a505a');ln(svg,[141,115],[210,57],3,'#3a3f47');sideFig(svg,o,true);o.plat=ln(svg,[0,0],[0,0],8,'#9aa2ad');return o},
+   draw(o,u,tn){const H=[100,128],S=[66,94],L=76-22*u,A=[H[0]+L*.77,H[1]-L*.64],K=pick(H,A,40,38,minY);leg(o,H,K,A);pts(o.foot,[A,A]);body(o,H,S);setLine(o.plat,add(A,-9,-11),add(A,9,11));glowSeg(o,H,K,-7,7,tn)}}),
  legext:mk('up',['EXTIENDE','APRIETA','BAJA'],['Estira las rodillas, 1 s','Aprieta el cuádriceps 1 s','Baja lento, 2 s'],{
    build(svg){const o={};ground(svg);el(svg,'rect',{x:108,y:124,width:76,height:8,rx:4,fill:'#4a505a'});el(svg,'rect',{x:144,y:132,width:8,height:44,fill:'#3a3f47'});ln(svg,[112,126],[104,62],8,'#4a505a');sideFig(svg,o,true);o.pad=BAR(svg);return o},
    draw(o,u,tn){const H=[130,118],K=[172,118],S=[124,70],A=pol(K,38,88-82*u);pts(o.legT,[H,K]);pts(o.legS,[K,A]);pts(o.foot,[A,A]);body(o,H,S);mv(o.pad,A);glowSeg(o,H,K,-7,6,tn)}}),

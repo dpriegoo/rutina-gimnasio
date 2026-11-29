@@ -158,6 +158,21 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   w.eval('restState.end = Date.now() - 1000'); w.restTick(); assert(rc.classList.contains('fin') && /siguiente/i.test(text(d.getElementById('rcTitle'))), 'al acabar avisa');
   w.restSkip(); assert(rc.hidden, 'saltar oculta el descanso'); w.restStart(30, 'x'); w.showDayPicker(); assert(rc.hidden, 'salir del día corta el descanso'); w.openDay(0);
 
+  // Minimizar y mover el descanso: no tapa la pantalla; con el RIR pendiente avisa con un punto
+  { const ev = (x, y, o) => Object.assign({ pointerId: 1, clientX: x, clientY: y, button: 0, type: 'pointerup' }, o || {});
+    w.localStorage.removeItem('restMini'); w.localStorage.removeItem('restPos');
+    w.restStart(60, 'x', 'id-rir'); assert(!rc.classList.contains('mini') && rc.getAttribute('aria-expanded') === 'true', 'por defecto, abierto');
+    assert(rc.querySelector('.rc-min') && rc.querySelector('.rc-min svg') && rc.querySelector('.rc-min').getAttribute('aria-label'), 'botón de minimizar con icono y etiqueta');
+    w.restMinimize(true); assert(rc.classList.contains('mini') && rc.getAttribute('aria-expanded') === 'false' && rc.getAttribute('tabindex') === '0', 'minimizado y accesible por teclado');
+    assert(rc.classList.contains('pend'), 'con el RIR sin anotar, el círculo lleva el punto de aviso');
+    assert.strictEqual(w.localStorage.getItem('restMini'), '1', 'se recuerda');
+    w.restSkip(); w.restStart(60, 'x'); assert(rc.classList.contains('mini'), 'el siguiente descanso también sale minimizado'); assert(!rc.classList.contains('pend'), 'sin serie que anotar no hay punto');
+    // un toque abre; un arrastre mueve y se recuerda
+    w.restDragStart(ev(10, 10)); w.restDragEnd(ev(10, 10)); assert(!rc.classList.contains('mini'), 'un toque en el círculo lo abre');
+    w.restMinimize(true); w.restDragStart(ev(10, 10)); w.restDragMove(ev(60, 90)); assert(rc.classList.contains('dragging'), 'arrastrando'); w.restDragEnd(ev(60, 90));
+    assert(rc.classList.contains('mini') && !rc.classList.contains('dragging'), 'tras arrastrar sigue minimizado'); assert(isFinite(JSON.parse(w.localStorage.getItem('restPos')).x), 'se recuerda dónde lo dejaste');
+    w.restMinimize(false); assert(!rc.classList.contains('mini') && rc.style.left === '', 'abierto vuelve a su sitio'); w.restSkip(); w.restMinimize(false); }
+
   // ---------- 6) Barra de sesión y cierre ----------
   const bar = d.getElementById('sessionBar'); w.renderSessionBar();
   assert(/\d de 7 ejercicios/.test(text(d.getElementById('sbProg'))) && text(d.getElementById('sbNext')) === 'Siguiente', 'progreso y siguiente: ' + text(bar));
