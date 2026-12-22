@@ -151,10 +151,10 @@ function renderDayComparison(dayIdx){
           deltaHtml = d > 0 ? `<span class="sum-improve-delta">+${d}s</span>`
             : (d < 0 ? `<span ${down}>${d}s</span>` : `<span class="metric-sub">Igual</span>`);
         } else {
-          // Cambio de la fuerza estimada (media de series); +-1 % se considera igual (ruido de un día a otro)
+          // Cambio de la fuerza estimada (media de series); +-0,5 % se considera igual (ruido de un día a otro)
           const pct = (thisMark.value / lastMark.value - 1) * 100;
-          deltaHtml = pct >= 1 ? `<span class="sum-improve-delta">+${fmtNum(pct, 1)} % de fuerza</span>`
-            : (pct <= -1 ? `<span ${down}>${fmtNum(pct, 1)} % de fuerza</span>` : `<span class="metric-sub">Igual</span>`);
+          deltaHtml = pct >= 0.5 ? `<span class="sum-improve-delta">+${fmtNum(pct, 1)} % de fuerza</span>`
+            : (pct <= -0.5 ? `<span ${down}>${fmtNum(pct, 1)} % de fuerza</span>` : `<span class="metric-sub">Igual</span>`);
         }
       }
     }

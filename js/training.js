@@ -504,7 +504,7 @@ function sessionStats(day){
         cmp.push({ name: n, curTxt: curTxt, status: status, deltaTxt: d === 0 ? 'Igual' : ((d > 0 ? '+' : '−') + Math.abs(d) + 's') });
       } else {
         const pct = (cur.value / prev.value - 1) * 100;
-        const status = pct >= 1 ? 'up' : (pct <= -1 ? 'down' : 'eq');
+        const status = pct >= 0.5 ? 'up' : (pct <= -0.5 ? 'down' : 'eq');
         const deltaTxt = status === 'eq' ? 'Igual' : ((pct > 0 ? '+' : '−') + fmtNum(Math.abs(pct), 1) + ' %');
         cmp.push({ name: n, curTxt: curTxt, status: status, deltaTxt: deltaTxt });
       }
