@@ -197,6 +197,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   w._progressCache = NAMES.flatMap(n => sets(hoy, n, 30, [10, 10, 10])); assert(/sin comparación justa/.test(text({ textContent: w.sessionDoneHtml(w.eval('DAYS')[0], w.sessionStats(w.eval('DAYS')[0])) }).replace(/<[^>]+>/g, ' ')), 'si la semana pasada no estaba completa no se compara');
   // terminar antes sin haber completado todos los ejercicios
   const endBtn = d.getElementById('sbEnd');
+  w.sessionEnsureStart();
   w._progressCache = []; w.updateCardHighlights(); w.renderSessionBar();
   assert(endBtn.hidden, 'sin series registradas, no sale el botón de terminar antes');
   w._progressCache = [].concat(
@@ -223,6 +224,11 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   w.updateCardHighlights(); w.finishSessionEarly();
   assert(!d.getElementById('sdBody').querySelector('.sd-alert'), 'con RIR anotado no sale alerta');
   assert(/Comparativa con anteriores: subes en 1, mantienes 1/.test(text(d.getElementById('sdBody'))), 'muestra subida y mantenimiento: ' + text(d.getElementById('sdBody')));
+  assert(w.sessionEndGet() > 0 && text(endBtn) === 'Resumen', 'al terminar se congela el reloj y el botón pasa a Resumen');
+  const frozenTime = text(d.getElementById('sbTime'));
+  await sleep(1100); w.renderSessionBar();
+  assert.strictEqual(text(d.getElementById('sbTime')), frozenTime, 'el contador no sigue corriendo tras terminar');
+  w.sessionEnsureStart(); assert.strictEqual(w.sessionEndGet(), null, 'si registra otra serie después, se reanuda el contador');
   w.hideSessionDone(false);
   w._progressCache = NAMES.flatMap(n => sets(hoy, n, 30, [10, 10, 10]));
   w.updateCardHighlights(); w.renderSessionBar();

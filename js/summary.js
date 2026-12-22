@@ -57,8 +57,8 @@ function daysTrainedThisWeek(profile){
 // una variación menor se confunde con el ruido de un día bueno o malo. (Antes se medía el peso máximo,
 // que ignora las repeticiones: en simulación era la métrica que peor detectaba la progresión.)
 function weeklyImprovements(profile){
-  if (typeof deloadActive === 'function' && deloadActive()) return [];
   const thisWeekStart = getWeekStart();
+  if ((typeof deloadActive === 'function' && deloadActive()) || (typeof deloadWeekHas === 'function' && deloadWeekHas(thisWeekStart))) return [];
   const refWeekStart = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(thisWeekStart) : getWeekStartOffset(-1);
   const names = [];
   myRows().forEach(r => { const ex = r['Ejercicio']; if (ex && !isWarmupRow(r) && names.indexOf(ex) < 0) names.push(ex); });
@@ -107,7 +107,8 @@ function renderDayComparison(dayIdx){
   const isRefNormal = localDateStr(refWeekStart) !== localDateStr(lastWeekStart);
   const refLabel = isRefNormal ? 'la última semana normal' : 'semana pasada';
   const rowRefLabel = isRefNormal ? 'Última normal' : 'Pasada';
-  const inDeload = typeof deloadActive === 'function' && deloadActive();
+  const dayThisRows = myRows().filter(r => r['Día'] === day.name && !isWarmupRow(r) && parseLocalDate(r['Fecha']) >= thisWeekStart);
+  const inDeload = (typeof deloadActive === 'function' && deloadActive()) || (dayThisRows.length > 0 && typeof deloadOn === 'function' && dayThisRows.every(r => deloadOn(String(r['Fecha']).slice(0, 10))));
 
   document.getElementById('dayCompareTitle').textContent = day.name.split('·')[0].trim() + ': esta semana vs. ' + (isRefNormal ? 'última normal' : 'la pasada');
   document.getElementById('dayCompareScreen').style.setProperty('--c', dayColorVar(dayIdx));   // el color del día, como en la pantalla del día
@@ -209,7 +210,7 @@ function renderWeekSummary(){
   // Volumen esta semana vs última semana normal (si la pasada fue descarga, se salta)
   const refWeekStart = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(weekStart) : getWeekStartOffset(-1);
   const isRefNormal = localDateStr(refWeekStart) !== localDateStr(getWeekStartOffset(-1));
-  const inDeload = typeof deloadActive === 'function' && deloadActive();
+  const inDeload = (typeof deloadActive === 'function' && deloadActive()) || (typeof deloadWeekHas === 'function' && deloadWeekHas(weekStart));
   const volThis = Math.round(weeklyVolumeForProfile(profile, weekStart));
   const volLast = Math.round(weeklyVolumeForProfile(profile, refWeekStart));
   // La semana está en curso: se compara con la semana de referencia HASTA EL MISMO DÍA (si no, miércoles siempre parece un desplome)

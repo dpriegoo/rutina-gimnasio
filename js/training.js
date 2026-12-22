@@ -387,8 +387,17 @@ function dayEstimateMin(day){
 
 // ---------- Barra de sesión ----------
 function sessionKey(){ return 'sess_' + getProfile() + '_' + localDateStr() + '_' + currentDay; }
+function sessionEndKey(){ return 'sessEnd_' + getProfile() + '_' + localDateStr() + '_' + currentDay; }
 function sessionStartGet(){ const n = Number(localStorage.getItem(sessionKey())); return n > 0 ? n : null; }
-function sessionEnsureStart(){ if (!sessionStartGet()) { try { localStorage.setItem(sessionKey(), String(Date.now())); } catch (e) {} } }
+function sessionEndGet(){ const n = Number(localStorage.getItem(sessionEndKey())); return n > 0 ? n : null; }
+function sessionEnsureStart(){
+  if (!sessionStartGet()) { try { localStorage.setItem(sessionKey(), String(Date.now())); } catch (e) {} }
+  try { localStorage.removeItem(sessionEndKey()); } catch (e) {}
+}
+function sessionStop(){
+  const start = sessionStartGet();
+  if (start && !sessionEndGet()) { try { localStorage.setItem(sessionEndKey(), String(Date.now())); } catch (e) {} }
+}
 function sessionFmt(ms){
   const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(s).padStart(2, '0');
@@ -403,15 +412,19 @@ function dayHasSetsThisWeek(day){
 
 function renderSessionBar(){
   const bar = document.getElementById('sessionBar'); if (!bar || !dayScreenOpen) return;
-  const start = sessionStartGet(), t = document.getElementById('sbTime');
-  t.textContent = start && Date.now() - start < 8 * 3600e3 ? sessionFmt(Date.now() - start) : '--:--';
+  const start = sessionStartGet(), end = sessionEndGet(), t = document.getElementById('sbTime');
+  const now = end || Date.now();
+  t.textContent = start && now - start < 8 * 3600e3 ? sessionFmt(Math.max(0, now - start)) : '--:--';
   const cards = exerciseCards(), n = cards.filter(c => c.classList.contains('done')).length;
   const est = dayEstimateMin(DAYS[currentDay]);
   document.getElementById('sbProg').textContent = n + ' de ' + cards.length + ' ejercicios' + (est ? ' · quedan ≈ ' + est + ' min' : '');
   const next = document.getElementById('sbNext'), all = sessionAllDone();
   next.textContent = all ? 'Terminar' : 'Siguiente'; next.classList.toggle('ok', all);
   const endBtn = document.getElementById('sbEnd');
-  if (endBtn) endBtn.hidden = all || !dayHasSetsThisWeek(DAYS[currentDay]);
+  if (endBtn) {
+    endBtn.hidden = all || !dayHasSetsThisWeek(DAYS[currentDay]);
+    endBtn.textContent = end ? 'Resumen' : 'Terminar';
+  }
 }
 setInterval(() => { if (typeof dayScreenOpen !== 'undefined' && dayScreenOpen) renderSessionBar(); }, 1000);
 
@@ -451,7 +464,9 @@ function sessionStats(day){
   const names = effectiveDayGroups(day).flatMap(g => g.exercises.map(e => e.name));
   const inWeek = (r, from) => { const f = parseLocalDate(r['Fecha']), to = new Date(from); to.setDate(to.getDate() + 7); return f >= from && f < to; };
   const rows = myRows().filter(r => r['Día'] === day.name && !isWarmupRow(r));
-  const thisW = rows.filter(r => inWeek(r, ws)), lastW = rows.filter(r => inWeek(r, lw));
+  const thisW = rows.filter(r => inWeek(r, ws));
+  const lastW = rows.filter(r => inWeek(r, lw) && !(typeof deloadOn === 'function' && deloadOn(String(r['Fecha']).slice(0, 10))));
+  const sessionDeload = (typeof deloadActive === 'function' && deloadActive()) || (thisW.length > 0 && typeof deloadOn === 'function' && thisW.every(r => deloadOn(String(r['Fecha']).slice(0, 10))));
   const vol = a => Math.round(a.reduce((s, r) => s + rowVolume(r), 0));
   const sets = thisW.reduce((s, r) => s + (Number(r['Series']) || 0), 0);
   const target = weeklyTarget(), lwTarget = weeklyTargetFor(lw);
@@ -505,16 +520,16 @@ function sessionStats(day){
   }));
   let next = -1;
   for (let k = 1; k < DAYS.length; k++) { const i = (currentDay + k) % DAYS.length; if (!isDayComplete(DAYS[i])) { next = i; break; } }
-  const start = sessionStartGet();
+  const start = sessionStartGet(), end = sessionEndGet();
   // Series de hoy con el RIR anotado (sin las de tiempo): cuantas más, más fino el ajuste en vivo y la próxima sesión
   const hoyRows = rows.filter(r => String(r['Fecha']).slice(0, 10) === localDateStr() && !isTimedExercise(r['Ejercicio']));
   const rirKnown = hoyRows.filter(r => (typeof rowRir === 'function' ? rowRir(r) : null) !== null).length;
-  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastCmpW), lastComplete: lastComplete, partial: !allDone, pendingEx: names.length - doneCount, refNormal: refNormal, records: records, cmp: cmp, planned: planned, met: met, next: next, durationMs: start ? Date.now() - start : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
+  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastCmpW), lastComplete: lastComplete, partial: !allDone, pendingEx: names.length - doneCount, refNormal: refNormal, inDeload: sessionDeload, records: records, cmp: cmp, planned: planned, met: met, next: next, durationMs: start ? Math.max(0, (end || Date.now()) - start) : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
 }
 
 function sessionDoneHtml(day, s){
   const dn = day.name.split('·')[0].trim();
-  const inDeload = typeof deloadActive === 'function' && deloadActive();
+  const inDeload = s.inDeload !== undefined ? s.inDeload : (typeof deloadActive === 'function' && deloadActive());
   let cmpTxt = 'Volumen · sin comparación justa';
   if (inDeload) cmpTxt = 'Volumen · semana de descarga (baja a propósito)';
   else if (s.lastComplete && s.lastVolume > 0) {
@@ -569,6 +584,8 @@ function showSessionDone(force){
   const key = sessionDoneKey();
   if (!force && localStorage.getItem(key)) return;
   try { localStorage.setItem(key, '1'); } catch (e) {}
+  sessionStop();
+  renderSessionBar();
   restSkip();
   const box = document.getElementById('sessDone'), card = document.getElementById('sdCard');
   document.getElementById('sdTitle').textContent = sessionAllDone() ? 'Sesión completada' : 'Sesión terminada';
