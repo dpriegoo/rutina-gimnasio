@@ -178,6 +178,7 @@ function renderProgressChart(){
       (ser.machines.length > 1 ? ' Varias máquinas: referencia ' + (ser.ref || 'habitual') + (ser.adjusted ? ', con ' + ser.adjusted + ' sesión(es) de otras máquinas ajustadas' : '') + (ser.excluded ? ', ' + ser.excluded + ' sin ajustar no entran' : '') + '.' : '');
   }
   if (ser.base) subEl.textContent += ' Cuenta desde el ' + pgDate(ser.base) + (ser.beforeBase ? ' (' + ser.beforeBase + ' sesiones anteriores no entran)' : '') + '.';
+  if (ser.deloaded) subEl.textContent += ' ' + ser.deloaded + (ser.deloaded === 1 ? ' sesión de descarga no entra.' : ' sesiones de descarga no entran.');
   const datasets = [
     { label: timed ? 'Mejor serie (s)' : 'Fuerza estimada (kg)', data: values, borderColor: timed ? T.green : T.blue,
       backgroundColor: timed ? T.greenFill : T.blueFill, tension: 0.3, fill: true, pointRadius: 3 },
@@ -207,13 +208,16 @@ function renderVolumeChart(){
   const rows = myRows().filter(r => !isWarmupRow(r));
   const volumeByWeek = {};
   rows.forEach(r => {
-    const week = isoWeekLabel(String(r['Fecha']));
+    const key = localDateStr(mondayOf(parseLocalDate(String(r['Fecha']))));
     const vol = (Number(r['Peso (kg)']) || 0) * (Number(r['Reps']) || 0) * (Number(r['Series']) || 0);
-    volumeByWeek[week] = (volumeByWeek[week] || 0) + vol;
+    volumeByWeek[key] = (volumeByWeek[key] || 0) + vol;
   });
   const weekKeys = Object.keys(volumeByWeek).sort().slice(-10);
-  const labels = weekKeys;
+  const labels = weekKeys.map(k => k.slice(5, 10));
   const values = weekKeys.map(k => Math.round(volumeByWeek[k]));
+  const deloadFlags = weekKeys.map(k => typeof deloadWeekHas === 'function' && deloadWeekHas(parseLocalDate(k)));
+  const hasDeload = deloadFlags.some(Boolean);
+  const T = chartTheme();
 
   const subEl = document.getElementById('volumeSub');
   const ctx = document.getElementById('volumeChart');
@@ -227,7 +231,8 @@ function renderVolumeChart(){
     subEl.textContent = 'Aún no hay suficientes registros para calcular el volumen semanal.';
     return;
   }
-  subEl.textContent = 'Peso × reps × series sumado por semana — el mejor indicador de progreso para ganar músculo';
+  subEl.textContent = 'Peso × reps × series sumado por semana — el mejor indicador de progreso para ganar músculo' +
+    (hasDeload ? ' · En ámbar: semana de descarga (volumen reducido a propósito)' : '');
 
   volumeChartInstance = new Chart(ctx, {
     type: 'bar',
@@ -236,17 +241,17 @@ function renderVolumeChart(){
       datasets: [{
         label: 'Volumen (kg)',
         data: values,
-        backgroundColor: chartTheme().blue,
+        backgroundColor: deloadFlags.map(dl => dl ? T.amber : T.blue),
         borderRadius: 4,
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => 'Volumen: ' + fmtNum(c.parsed.y, 0) + ' kg' } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => 'Volumen: ' + fmtNum(c.parsed.y, 0) + ' kg' + (deloadFlags[c.dataIndex] ? ' (semana de descarga)' : '') } } },
       scales: {
-        x: { ticks: { color: chartTheme().text, font: { size: 11 } }, grid: { display: false } },
-        y: { ticks: { color: chartTheme().text, font: { size: 11 }, callback: v => fmtNum(v, 0) }, grid: { color: chartTheme().grid } }
+        x: { ticks: { color: T.text, font: { size: 11 } }, grid: { display: false } },
+        y: { ticks: { color: T.text, font: { size: 11 }, callback: v => fmtNum(v, 0) }, grid: { color: T.grid } }
       }
     }
   });

@@ -57,14 +57,15 @@ function daysTrainedThisWeek(profile){
 // una variación menor se confunde con el ruido de un día bueno o malo. (Antes se medía el peso máximo,
 // que ignora las repeticiones: en simulación era la métrica que peor detectaba la progresión.)
 function weeklyImprovements(profile){
+  if (typeof deloadActive === 'function' && deloadActive()) return [];
   const thisWeekStart = getWeekStart();
-  const lastWeekStart = getWeekStartOffset(-1);
+  const refWeekStart = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(thisWeekStart) : getWeekStartOffset(-1);
   const names = [];
   myRows().forEach(r => { const ex = r['Ejercicio']; if (ex && !isWarmupRow(r) && names.indexOf(ex) < 0) names.push(ex); });
   const improvements = [];
   names.forEach(ex => {
     if (isTimedExercise(ex)) return;
-    const a = pgWeekValue(ex, thisWeekStart), b = pgWeekValue(ex, lastWeekStart);
+    const a = pgWeekValue(ex, thisWeekStart), b = pgWeekValue(ex, refWeekStart);
     if (!a || !b || !(b.value > 0)) return;
     const pct = (a.value / b.value - 1) * 100;
     if (pct >= 1.5) improvements.push({ ex: ex, from: b.value, to: a.value, pct: Math.round(pct * 10) / 10 });
@@ -102,49 +103,58 @@ function renderDayComparison(dayIdx){
   const profile = getProfile();
   const thisWeekStart = getWeekStart();
   const lastWeekStart = getWeekStartOffset(-1);
+  const refWeekStart = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(thisWeekStart) : lastWeekStart;
+  const isRefNormal = localDateStr(refWeekStart) !== localDateStr(lastWeekStart);
+  const refLabel = isRefNormal ? 'la última semana normal' : 'semana pasada';
+  const rowRefLabel = isRefNormal ? 'Última normal' : 'Pasada';
+  const inDeload = typeof deloadActive === 'function' && deloadActive();
 
-  document.getElementById('dayCompareTitle').textContent = day.name.split('·')[0].trim() + ': esta semana vs. la pasada';
+  document.getElementById('dayCompareTitle').textContent = day.name.split('·')[0].trim() + ': esta semana vs. ' + (isRefNormal ? 'última normal' : 'la pasada');
   document.getElementById('dayCompareScreen').style.setProperty('--c', dayColorVar(dayIdx));   // el color del día, como en la pantalla del día
 
   const exerciseEntries0 = effectiveDayGroups(day).flatMap(g => g.exercises.map(ex => ex.name));
   const doneNames = exerciseEntries0.filter(n => weeklySeriesCount(day.name, n) > 0);
   const inProgress = exerciseEntries0.some(n => weeklySeriesCount(day.name, n) < weeklyTarget());
   const volThis = Math.round(dayVolumeForWeek(profile, day.name, thisWeekStart));
-  // A mitad de día se compara con los MISMOS ejercicios de la semana pasada (si no, un día a medias siempre parece un bajón)
-  const volLast = Math.round(dayVolumeForWeek(profile, day.name, lastWeekStart, inProgress ? doneNames : null));
+  // A mitad de día se compara con los MISMOS ejercicios de la semana de referencia (si no, un día a medias siempre parece un bajón)
+  const volLast = Math.round(dayVolumeForWeek(profile, day.name, refWeekStart, inProgress ? doneNames : null));
   let volDeltaHtml;
   if (volLast > 0 && volThis > 0) {
     const pct = Math.round(((volThis - volLast) / volLast) * 100);
     // Con el día completo el color es el de siempre; en curso solo se destaca la subida (nunca una alarma roja)
     const cls = inProgress ? (pct >= 3 ? 'up' : 'flat') : (pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat'));
     const arrow = pct > 0 ? '▲' : (pct < 0 ? '▼' : '·');
-    volDeltaHtml = `<div class="sum-delta ${cls}">${arrow} ${pct > 0 ? '+' : ''}${fmtNum(pct, 0)} % ${inProgress ? 'vs. los mismos ejercicios de la semana pasada' : 'vs. semana pasada'} (${fmtNum(volLast, 0)} kg)</div>`;
+    volDeltaHtml = `<div class="sum-delta ${cls}">${arrow} ${pct > 0 ? '+' : ''}${fmtNum(pct, 0)} % ${inProgress ? 'vs. los mismos ejercicios de ' + (isRefNormal ? 'la última semana normal' : 'la semana pasada') : 'vs. ' + refLabel} (${fmtNum(volLast, 0)} kg)</div>`;
   } else {
-    volDeltaHtml = `<div class="sum-delta flat">${volThis > 0 ? 'Sin datos de la semana pasada para comparar' : 'Aún no has registrado nada de este día esta semana'}</div>`;
+    volDeltaHtml = `<div class="sum-delta flat">${volThis > 0 ? 'Sin datos de ' + (isRefNormal ? 'la última semana normal' : 'la semana pasada') + ' para comparar' : 'Aún no has registrado nada de este día esta semana'}</div>`;
   }
-  if (deloadActive()) volDeltaHtml = '<div class="sum-delta flat">Semana de descarga: el volumen baja a propósito</div>';
+  if (inDeload) volDeltaHtml = '<div class="sum-delta flat">Semana de descarga: el volumen baja a propósito</div>';
   const progressChip = inProgress ? `<div class="cmp-wait" style="margin-top:6px;">Día en curso · ${exerciseEntries0.filter(n => weeklySeriesCount(day.name, n) >= weeklyTarget()).length} de ${exerciseEntries0.length} ejercicios completos</div>` : '';
 
   const exerciseEntries = effectiveDayGroups(day).flatMap(g => g.exercises.map(ex => ({ name: ex.name, timed: isTimedExercise(ex.name) })));
   const rowsHtml = exerciseEntries.map(e => {
-    const thisMark = pgWeekValue(e.name, thisWeekStart, day.name);
-    const lastMark = pgWeekValue(e.name, lastWeekStart, day.name);
+    const thisMark = pgWeekValue(e.name, thisWeekStart, day.name, true);
+    const lastMark = pgWeekValue(e.name, refWeekStart, day.name);
     const thisTxt = !thisMark ? (pgWeekHasAny(e.name, thisWeekStart, day.name) ? 'Solo en otra máquina' : 'Pendiente') : (e.timed ? thisMark.reps + 's' : fmtNum(thisMark.peso, 2) + 'kg × ' + thisMark.reps);
     const pendingThis = !thisMark && !pgWeekHasAny(e.name, thisWeekStart, day.name);
-    const lastTxt = !lastMark ? (pgWeekHasAny(e.name, lastWeekStart, day.name) ? 'Solo en otra máquina' : 'Sin datos') : (e.timed ? lastMark.reps + 's' : fmtNum(lastMark.peso, 2) + 'kg × ' + lastMark.reps);
+    const lastTxt = !lastMark ? (pgWeekHasAny(e.name, refWeekStart, day.name) ? 'Solo en otra máquina' : 'Sin datos') : (e.timed ? lastMark.reps + 's' : fmtNum(lastMark.peso, 2) + 'kg × ' + lastMark.reps);
 
     let deltaHtml = '';
     if (thisMark && lastMark) {
-      const down = 'class="sum-improve-delta" style="color:var(--red);"';
-      if (e.timed) {
-        const d = thisMark.reps - lastMark.reps;
-        deltaHtml = d > 0 ? `<span class="sum-improve-delta">+${d}s</span>`
-          : (d < 0 ? `<span ${down}>${d}s</span>` : `<span class="metric-sub">Igual</span>`);
+      if (inDeload) {
+        deltaHtml = '<span class="metric-sub">Descarga</span>';
       } else {
-        // Cambio de la fuerza estimada (media de series); +-1 % se considera igual (ruido de un día a otro)
-        const pct = (thisMark.value / lastMark.value - 1) * 100;
-        deltaHtml = pct >= 1 ? `<span class="sum-improve-delta">+${fmtNum(pct, 1)} % de fuerza</span>`
-          : (pct <= -1 ? `<span ${down}>${fmtNum(pct, 1)} % de fuerza</span>` : `<span class="metric-sub">Igual</span>`);
+        const down = 'class="sum-improve-delta" style="color:var(--red);"';
+        if (e.timed) {
+          const d = thisMark.reps - lastMark.reps;
+          deltaHtml = d > 0 ? `<span class="sum-improve-delta">+${d}s</span>`
+            : (d < 0 ? `<span ${down}>${d}s</span>` : `<span class="metric-sub">Igual</span>`);
+        } else {
+          // Cambio de la fuerza estimada (media de series); +-1 % se considera igual (ruido de un día a otro)
+          const pct = (thisMark.value / lastMark.value - 1) * 100;
+          deltaHtml = pct >= 1 ? `<span class="sum-improve-delta">+${fmtNum(pct, 1)} % de fuerza</span>`
+            : (pct <= -1 ? `<span ${down}>${fmtNum(pct, 1)} % de fuerza</span>` : `<span class="metric-sub">Igual</span>`);
+        }
       }
     }
 
@@ -157,7 +167,7 @@ function renderDayComparison(dayIdx){
       <div class="sum-improve-row" style="flex-direction:column; align-items:stretch; gap:4px;">
         <div><b>${e.name}</b></div>
         <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted);">
-          <span>Pasada: ${lastTxt}</span>
+          <span>${rowRefLabel}: ${lastTxt}</span>
           <span${pendingThis ? ' class="cmp-wait"' : ''}>Esta semana: ${thisTxt}</span>
         </div>
         ${deltaHtml ? `<div style="text-align:right;">${deltaHtml}</div>` : ''}
@@ -196,27 +206,33 @@ function renderWeekSummary(){
     return `<div class="sum-day-pill${done ? ' done' : ''}">${lbl}</div>`;
   }).join('');
 
-  // Volumen esta semana vs semana pasada
-  const volThis = Math.round(weeklyVolumeForProfile(profile, getWeekStart()));
-  const volLast = Math.round(weeklyVolumeForProfile(profile, getWeekStartOffset(-1)));
-  // La semana está en curso: se compara con la semana pasada HASTA EL MISMO DÍA (si no, miércoles siempre parece un desplome)
-  const volLastSame = Math.round(weeklyVolumeUntil(profile, getWeekStartOffset(-1), todayDowCount()));
+  // Volumen esta semana vs última semana normal (si la pasada fue descarga, se salta)
+  const refWeekStart = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(weekStart) : getWeekStartOffset(-1);
+  const isRefNormal = localDateStr(refWeekStart) !== localDateStr(getWeekStartOffset(-1));
+  const inDeload = typeof deloadActive === 'function' && deloadActive();
+  const volThis = Math.round(weeklyVolumeForProfile(profile, weekStart));
+  const volLast = Math.round(weeklyVolumeForProfile(profile, refWeekStart));
+  // La semana está en curso: se compara con la semana de referencia HASTA EL MISMO DÍA (si no, miércoles siempre parece un desplome)
+  const volLastSame = Math.round(weeklyVolumeUntil(profile, refWeekStart, todayDowCount()));
   let deltaHtml = '';
   if (volLastSame > 0) {
     const pct = Math.round(((volThis - volLastSame) / volLastSame) * 100);
     const cls = pct >= 3 ? 'up' : 'flat';
     const arrow = pct > 0 ? '▲' : (pct < 0 ? '▼' : '·');
-    deltaHtml = `<div class="sum-delta ${cls}">${arrow} ${pct > 0 ? '+' : ''}${fmtNum(pct, 0)} % vs. el mismo punto de la semana pasada (${fmtNum(volLastSame, 0)} kg)</div><div class="cmp-wait" style="margin-top:6px;">Semana en curso · la pasada entera sumó ${fmtNum(volLast, 0)} kg</div>`;
+    deltaHtml = `<div class="sum-delta ${cls}">${arrow} ${pct > 0 ? '+' : ''}${fmtNum(pct, 0)} % vs. el mismo punto de ${isRefNormal ? 'la última semana normal' : 'la semana pasada'} (${fmtNum(volLastSame, 0)} kg)</div><div class="cmp-wait" style="margin-top:6px;">Semana en curso · ${isRefNormal ? 'la última normal' : 'la pasada'} entera sumó ${fmtNum(volLast, 0)} kg</div>`;
   } else {
-    deltaHtml = `<div class="sum-delta flat">Sin datos de la semana pasada para comparar</div>`;
+    deltaHtml = `<div class="sum-delta flat">Sin datos de ${isRefNormal ? 'la última semana normal' : 'la semana pasada'} para comparar</div>`;
   }
 
-  if (deloadActive()) deltaHtml = '<div class="sum-delta flat">Semana de descarga: el volumen baja a propósito (' + DELOAD_SERIES + ' series por ejercicio)</div>';
+  if (inDeload) deltaHtml = '<div class="sum-delta flat">Semana de descarga: el volumen baja a propósito (' + DELOAD_SERIES + ' series por ejercicio)</div>';
 
   // Mejoras de la semana
   const improvements = weeklyImprovements(profile);
+  const improvementsEmptyMsg = inDeload
+    ? 'En semana de descarga no se comparan mejoras respecto a la semana anterior.'
+    : (isRefNormal ? 'Aún no hay mejoras registradas esta semana respecto a la última normal.' : 'Aún no hay mejoras registradas esta semana respecto a la pasada.');
   const improvementsHtml = improvements.length === 0
-    ? `<div class="metric-empty" style="padding:8px 0;">Aún no hay mejoras registradas esta semana respecto a la pasada.</div>`
+    ? `<div class="metric-empty" style="padding:8px 0;">${improvementsEmptyMsg}</div>`
     : improvements.slice(0, 6).map(imp => `
         <div class="sum-improve-row">
           <span>${imp.ex}</span>

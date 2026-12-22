@@ -435,7 +435,9 @@ function bestBeforeWeek(dia, ejercicio){
 }
 
 function sessionStats(day){
-  const ws = getWeekStart(), lw = getWeekStartOffset(-1);
+  const ws = getWeekStart(), lastW0 = getWeekStartOffset(-1);
+  const lw = typeof lastNormalWeekStart === 'function' ? lastNormalWeekStart(ws) : lastW0;
+  const refNormal = localDateStr(lw) !== localDateStr(lastW0);
   const names = effectiveDayGroups(day).flatMap(g => g.exercises.map(e => e.name));
   const inWeek = (r, from) => { const f = parseLocalDate(r['Fecha']), to = new Date(from); to.setDate(to.getDate() + 7); return f >= from && f < to; };
   const rows = myRows().filter(r => r['Día'] === day.name && !isWarmupRow(r));
@@ -462,7 +464,7 @@ function sessionStats(day){
   // Series de hoy con el RIR anotado (sin las de tiempo): cuantas más, más fino el ajuste en vivo y la próxima sesión
   const hoyRows = rows.filter(r => String(r['Fecha']).slice(0, 10) === localDateStr() && !isTimedExercise(r['Ejercicio']));
   const rirKnown = hoyRows.filter(r => (typeof rowRir === 'function' ? rowRir(r) : null) !== null).length;
-  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastW), lastComplete: lastComplete, records: records, planned: planned, met: met, next: next, durationMs: start ? Date.now() - start : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
+  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastW), lastComplete: lastComplete, refNormal: refNormal, records: records, planned: planned, met: met, next: next, durationMs: start ? Date.now() - start : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
 }
 
 function sessionDoneHtml(day, s){
@@ -471,7 +473,7 @@ function sessionDoneHtml(day, s){
   if (deloadActive()) cmpTxt = 'Volumen · semana de descarga (baja a propósito)';
   else if (s.lastComplete && s.lastVolume > 0) {
     const pct = Math.round((s.volume - s.lastVolume) / s.lastVolume * 100);
-    cmpTxt = 'Volumen · ' + (pct >= 0 ? '+' : '−') + Math.abs(pct) + ' % vs. semana pasada';
+    cmpTxt = 'Volumen · ' + (pct >= 0 ? '+' : '−') + Math.abs(pct) + (s.refNormal ? ' % vs. última semana normal' : ' % vs. semana pasada');
   }
   const stats =
     '<div class="sd-stat"><b>' + (s.durationMs && s.durationMs < 8 * 3600e3 ? Math.max(1, Math.round(s.durationMs / 60000)) + ' min' : '—') + '</b><span>Duración</span></div>' +

@@ -80,7 +80,7 @@ function computeMuscleLoad(profile){
     const vol = rowVolume(r);
     if (f >= weekStart) {
       thisWeekVol[zoneKey] += vol;
-    } else {
+    } else if (!(typeof deloadOn === 'function' && deloadOn(String(r['Fecha']).slice(0, 10)))) {
       histSum[zoneKey] += vol;
       histWeeks[zoneKey].add(localDateStr(mondayOf(f)));
     }

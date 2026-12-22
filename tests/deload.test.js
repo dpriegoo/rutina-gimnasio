@@ -135,6 +135,50 @@ const J = x => JSON.parse(JSON.stringify(x));
   assert(d.getElementById('deloadCard') && [...card2().querySelectorAll('button')].every(b => b.getAttribute('type') === 'button'), 'botones de verdad');
   assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(card2().textContent), 'sin emojis');
 
+  // ---------- 7) Gráficas y comparaciones sin ensuciar por descargas ----------
+  reset();
+  const w2 = w.localDateStr(w.getWeekStartOffset(-2));
+  ls.setItem('deloadList_David', JSON.stringify([{ start: lwStart, end: add(lwStart, 6) }]));
+  assert.strictEqual(w.localDateStr(w.lastNormalWeekStart(w.getWeekStart())), w2, 'la última semana normal salta la de descarga');
+  // Datos: hace 2 sem (normal, 40 kg × 10 × 3), semana pasada (descarga, 30 kg × 8 × 2), esta sem (normal, 40 kg × 10 × 3)
+  w._progressCache = [].concat(
+    NAMES.flatMap(n => sets(add(w2, 1), n, 40, [10, 10, 10])),
+    NAMES.flatMap(n => sets(add(lwStart, 1), n, 30, [8, 8])),
+    NAMES.flatMap(n => sets(hoy, n, 40, [10, 10, 10]))
+  );
+  const ser = J(w.exerciseSeries(EX));
+  assert.strictEqual(ser.sessions.length, 2, 'la sesión de descarga no entra en la gráfica del ejercicio');
+  assert.strictEqual(ser.deloaded, 1, 'se contabiliza 1 sesión de descarga excluida');
+  w.openProgressSheet(EX);
+  assert(/descarga, no entra/.test(text(d.getElementById('pgSheet'))) && /1 sesión de descarga no entra/.test(text(d.getElementById('pgSheet'))), 'la hoja explica por qué no entra la descarga');
+  w.closeProgressSheet();
+  // Índice de fuerza: no se desploma en la semana de descarga
+  const si = J(w.computeStrengthIndexByWeek('David'));
+  assert(si.values.every(v => v >= 99), 'el índice de fuerza no cae por la descarga: ' + JSON.stringify(si.values));
+  // Resumen de la semana (semana siguiente a una descarga): compara con la última normal, no con la descarga
+  w.renderWeekSummary();
+  const sumTxt = text(d.getElementById('summaryBody'));
+  assert(/la última semana normal/.test(sumTxt) && !/\+125 %|\+150 %/.test(sumTxt), 'el resumen compara con la última semana normal: ' + sumTxt);
+  assert(/· 0 % vs\. el mismo punto de la última semana normal/.test(sumTxt), 'mismo volumen que la última normal -> 0 %: ' + sumTxt);
+  // Comparativa del día (semana siguiente a una descarga)
+  w.renderDayComparison(0);
+  const cmpTxt = text(d.getElementById('dayCompareBody'));
+  assert(/Última normal: 40kg × 10/.test(cmpTxt) && /vs\. la última semana normal/.test(cmpTxt), 'comparativa del día usa la última normal: ' + cmpTxt);
+  // Cierre de sesión (semana siguiente a una descarga)
+  const sdTxt = text({ textContent: w.sessionDoneHtml(w.eval('DAYS')[0], w.sessionStats(w.eval('DAYS')[0])).replace(/<[^>]+>/g, ' ') });
+  assert(/0 % vs\. última semana normal/.test(sdTxt), 'cierre de sesión compara con última semana normal: ' + sdTxt);
+  // Durante la descarga: la comparativa del día no saca bajones en rojo
+  reset();
+  w._progressCache = [].concat(
+    NAMES.flatMap(n => sets(add(lwStart, 1), n, 40, [10, 10, 10])),
+    sets(hoy, EX, 30, [8, 8])
+  );
+  w.deloadStart();
+  w.renderDayComparison(0);
+  const cmpDl = text(d.getElementById('dayCompareBody'));
+  assert(/Descarga/.test(cmpDl) && !/% de fuerza/.test(cmpDl), 'durante la descarga no muestra bajada de fuerza en rojo: ' + cmpDl);
+  reset();
+
   console.log('OK descarga: estado, plan, umbral de completo, avisos, exportación y propuesta a partir de tus datos');
   r.w.close(); process.exit(0);
 })().catch(e => { console.error('FALLO:', e.message); if (e.stack) console.error(e.stack.split('\n').slice(1, 4).join('\n')); process.exit(1); });

@@ -143,11 +143,15 @@ function pgSplitBase(sess, ejercicio){
   return { kept: kept, before: sess.length - kept.length, base: base };
 }
 
-// Serie de un ejercicio a partir de sus sesiones, respetando la fecha base. Añade base y beforeBase al resultado.
+// Serie de un ejercicio a partir de sus sesiones, respetando la fecha base y excluyendo las sesiones de descarga.
+// Añade base, beforeBase y deloaded al resultado.
 function pgSeriesFrom(all, ejercicio, mode){
   const sp = pgSplitBase(all, ejercicio);
-  const ser = pgBuildSeries(sp.kept, mode || 'auto');
+  const deloadFn = typeof deloadOn === 'function' ? deloadOn : null;
+  const kept = deloadFn ? sp.kept.filter(x => !deloadFn(x.fecha)) : sp.kept;
+  const ser = pgBuildSeries(kept, mode || 'auto');
   ser.base = sp.base; ser.beforeBase = sp.before;
+  ser.deloaded = sp.kept.length - kept.length;
   return ser;
 }
 
@@ -251,9 +255,10 @@ function exerciseSeries(ejercicio, dia, mode){
 
 // Valor de un ejercicio en una semana (la que empieza en weekStart): media de sus sesiones de esa semana
 // (en la métrica de fuerza estimada) y la mejor serie para mostrarla. null si no hay sesiones. dia es opcional.
-function pgWeekValue(ejercicio, weekStart, dia){
+function pgWeekValue(ejercicio, weekStart, dia, includeDeload){
   const end = new Date(weekStart); end.setDate(end.getDate() + 7);
-  const sess = exerciseSeries(ejercicio, dia).sessions.filter(x => { const f = parseLocalDate(x.fecha); return f >= weekStart && f < end; });
+  const raw = includeDeload ? pgBuildSeries(pgSplitBase(exerciseSessions(ejercicio, dia), ejercicio).kept, 'auto').sessions : exerciseSeries(ejercicio, dia).sessions;
+  const sess = raw.filter(x => { const f = parseLocalDate(x.fecha); return f >= weekStart && f < end; });
   if (!sess.length) return null;
   const best = sess.reduce((a, b) => (b.best > a.best ? b : a));
   return { value: pgMean(sess.map(x => x.value)), peso: best.peso, reps: best.reps, variante: best.variante, sessions: sess.length, timed: best.timed };
@@ -344,9 +349,9 @@ function renderCardProgress(cardEl){
   const ser = exerciseSeries(name);
   const sess = ser.sessions.slice(-PG_CARD_POINTS);
   if (sess.length === 0) {
-    if (ser.beforeBase) {   // hay historial, pero todo es anterior a la fecha desde la que cuenta
+    if (ser.beforeBase || ser.deloaded) {   // hay historial, pero todo es anterior a la fecha base o de descarga
       box.disabled = false;
-      box.innerHTML = '<div class="pg-empty">Tu progreso cuenta desde el ' + pgDate(ser.base) + ': aún no hay sesiones desde entonces.</div><div class="pg-more">Toca para ver el detalle</div>';
+      box.innerHTML = '<div class="pg-empty">' + (ser.beforeBase ? 'Tu progreso cuenta desde el ' + pgDate(ser.base) + ': aún no hay sesiones desde entonces.' : 'Solo hay sesiones de descarga: no entran en la gráfica.') + '</div><div class="pg-more">Toca para ver el detalle</div>';
       return;
     }
     box.disabled = true;
@@ -370,6 +375,7 @@ function renderCardProgress(cardEl){
     (sess.length > 1 ? pgSparkline(values) : '') +
     pgMachineNote(ser) +
     (ser.base ? '<div class="pg-mnote">Cuenta desde el ' + pgDate(ser.base) + '</div>' : '') +
+    (ser.deloaded ? '<div class="pg-mnote">Sin ' + ser.deloaded + (ser.deloaded === 1 ? ' sesión de descarga' : ' sesiones de descarga') + '</div>' : '') +
     '<div class="pg-more">Toca para ver el detalle</div>';
   pgDrawWhenVisible(box);
 }
@@ -589,6 +595,7 @@ function renderProgressSheet(){
     '<div class="pg-stat"><b>' + sess.length + '</b><span>Sesiones</span></div></div>' +
     pgBigChart(sess, timed) +
     '<div class="pg-leg"><span><i></i>Sesión</span>' + (sess.length >= 3 ? '<span><i class="t"></i>Tendencia (media de 3)</span>' : '') + (sess.some(x => x.adj) ? '<span><i class="h"></i>Ajustada desde otra máquina</span>' : '') + '<span>Línea punteada: mejor marca</span></div>' +
+    (ser.deloaded ? '<p class="pg-hint">' + ser.deloaded + (ser.deloaded === 1 ? ' sesión de descarga no entra' : ' sesiones de descarga no entran') + ' en la gráfica ni en la tendencia.</p>' : '') +
     '<div class="pg-note">' + note + '</div>' +
     pgBaseBlock(ejercicio, all, ser) +
     '<div class="pg-sec">Volumen por sesión</div>' + pgVolumeChart(sess) +
@@ -616,6 +623,7 @@ function pgSessionRows(all, ser, timed){
     const detail = timed ? x.reps + ' s' : pgKg(x.peso) + ' kg × ' + x.reps;
     const inc = included[x.fecha + '|' + x.variante];
     const preBase = ser.base && x.fecha < ser.base;
+    const isDeload = typeof deloadOn === 'function' && deloadOn(x.fecha);
     let tag = '';
     if (x.variante || !inc || (!timed && x.rirSets)) {
       const bits = [];
@@ -623,6 +631,7 @@ function pgSessionRows(all, ser, timed){
       if (inc && inc.adj) bits.push('ajustada ×' + fmtNum(inc.adj, 2));
       if (!timed && x.rirSets) bits.push('con RIR');
       if (preBase) bits.push('antes de la fecha base');
+      else if (isDeload) bits.push('descarga, no entra');
       else if (!inc) bits.push('no entra');
       tag = ' <small>(' + bits.join(', ') + ')</small>';
     }
@@ -633,14 +642,17 @@ function pgSessionRows(all, ser, timed){
   }).join('');
 }
 
-// Hoja cuando todo el historial es anterior a la fecha base
+// Hoja cuando todo el historial es anterior a la fecha base o de descarga
 function renderProgressSheetEmpty(ejercicio, all, ser){
   const timed = isTimedExercise(ejercicio);
   const sheet = ensurePgSheet();
   sheet.style.setProperty('--c', (typeof dayColorVar === 'function' ? dayColorVar(currentDay) : 'var(--blue)'));
   sheet.setAttribute('aria-label', 'Progresión de ' + ejercicio);
+  const msg = ser.base && !ser.deloaded
+    ? 'Tu progreso de este ejercicio cuenta desde el ' + pgDate(ser.base) + ' y aún no hay sesiones desde entonces. La gráfica empezará con la próxima.'
+    : 'Las sesiones registradas son de descarga (o anteriores a la fecha base) y no entran en la gráfica. La gráfica empezará con la próxima sesión normal.';
   sheet.innerHTML = pgSheetHead(ejercicio, exerciseDayLabels(ejercicio)) +
-    '<div class="empty-note">Tu progreso de este ejercicio cuenta desde el ' + pgDate(ser.base) + ' y aún no hay sesiones desde entonces. La gráfica empezará con la próxima.</div>' +
+    '<div class="empty-note">' + msg + '</div>' +
     '<div class="pg-sec">Últimas sesiones</div>' + pgSessionRows(all, ser, timed) +
     pgBaseBlock(ejercicio, all, ser);
   sheet.querySelector('#pgClose').onclick = closeProgressSheet;

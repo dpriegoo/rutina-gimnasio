@@ -40,6 +40,19 @@ function deloadWeekHas(weekStart){
   return deloadList().some(p => p.start <= b && p.end >= a);
 }
 
+// Última semana anterior a fromWeekStart que NO tuvo descarga (para comparar semanas sin que una descarga falsee la referencia).
+function lastNormalWeekStart(fromWeekStart){
+  const base = fromWeekStart ? new Date(fromWeekStart) : getWeekStart();
+  for (let k = 1; k <= 8; k++) {
+    const ws = new Date(base);
+    ws.setDate(ws.getDate() - 7 * k);
+    if (!deloadWeekHas(ws)) return ws;
+  }
+  const fb = new Date(base);
+  fb.setDate(fb.getDate() - 7);
+  return fb;
+}
+
 // Series por ejercicio y semana que cuentan como «completo»: 3, o 2 en una semana de descarga
 function weeklyTarget(){ return deloadActive() ? DELOAD_SERIES : 3; }
 function weeklyTargetFor(weekStart){
@@ -52,6 +65,7 @@ function deloadRefresh(){
   renderDeloadCard();
   if (typeof renderTabs === 'function') renderTabs();
   if (typeof renderPriorityBanner === 'function') renderPriorityBanner();
+  if (typeof updateCardHighlights === 'function') updateCardHighlights();
   if (typeof dayScreenOpen !== 'undefined' && dayScreenOpen) renderDay();
 }
 

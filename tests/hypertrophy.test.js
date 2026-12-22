@@ -70,7 +70,7 @@ const J = x => JSON.parse(JSON.stringify(x));
   assert(!cardOf('Aperturas en máquina').querySelector('.plan-stall'), 'solo en el ejercicio estancado');
   assert.strictEqual(w.hyStall(w.findExerciseObjInDay(EX, DIA), 'Chest Press (Technogym)'), null, 'en otra máquina, el aviso sobra');
   // ya descargaste dentro de esas 8 sesiones: toca otra variante
-  ls.setItem('deloadList_David', JSON.stringify([{ start: dates8[5], end: dates8[6] }]));
+  ls.setItem('deloadList_David', JSON.stringify([{ start: dayOff(-8), end: dayOff(-7) }]));
   s = J(w.hyStall(w.findExerciseObjInDay(EX, DIA), '')); assert.strictEqual(s.action, 'variante'); assert.deepStrictEqual(s.alts, ['Chest Press (Technogym)', 'Mancuernas en banco plano']);
   w.renderPlan(card); st = card.querySelector('.plan-stall');
   assert(/Ya descargaste y sigue igual/.test(text(st)) && /Chest Press \(Technogym\)/.test(text(st)), 'propone las alternativas: ' + text(st));

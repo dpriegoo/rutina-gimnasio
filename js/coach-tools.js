@@ -175,6 +175,7 @@ const COACH_TOOLS = [
         metrica: timed ? 'mejor serie en segundos' : 'fuerza_estimada (kg) = media de las series de trabajo de la sesión con peso × (reps + RIR anotado, máx. 3)^0,10; sin RIR anotado, solo las reps. No es el 1RM',
         cuenta_desde: ser.base || 'todo el historial',
         sesiones_antes_de_la_fecha_base: ser.base ? ser.beforeBase : undefined,
+        sesiones_de_descarga_excluidas: ser.deloaded || undefined,
         sesiones_totales: all.length, sesiones_en_la_serie: ser.sessions.length,
         maquinas: ser.machines.map(m => ({ nombre: m.name || 'habitual', sesiones: m.n })),
         maquina_de_referencia: ser.ref || 'habitual',
@@ -240,7 +241,8 @@ const COACH_TOOLS = [
         const wr = coachWeekRange(k), rows = coachRowsInRange(wr.start, wr.end), f = {}, ex = {};
         rows.forEach(r => { f[String(r['Fecha']).slice(0, 10)] = true; ex[r['Ejercicio']] = true; });
         weeks.push({ semana_desde: wr.desde, dias_entrenados: Object.keys(f).length, series: rows.reduce((s, r) => s + (Number(r['Series']) || 0), 0),
-          volumen_kg: Math.round(rows.reduce((s, r) => s + rowVolume(r), 0)), ejercicios_distintos: Object.keys(ex).length, es_la_semana_actual: k === 0 });
+          volumen_kg: Math.round(rows.reduce((s, r) => s + rowVolume(r), 0)), ejercicios_distintos: Object.keys(ex).length, es_la_semana_actual: k === 0,
+          descarga: (typeof deloadWeekHas === 'function' && deloadWeekHas(wr.start)) || undefined });
       }
       const done = weeks.slice(0, -1);
       return { semanas: weeks, dias_por_semana_media_semanas_completas: done.length ? coachR(done.reduce((s, w) => s + w.dias_entrenados, 0) / done.length) : null };
