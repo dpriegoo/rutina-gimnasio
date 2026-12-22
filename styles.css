@@ -1502,10 +1502,12 @@
 
   /* Pantalla del día: barra superior y barra de sesión */
   .daytabs-row .day-ic{min-width:var(--tap); padding:0 10px; justify-content:center;}
-  .sessionbar{display:none; position:fixed; left:0; right:0; bottom:0; z-index:70; align-items:center; gap:12px; min-height:var(--sess-h); padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background:var(--card); border-top:1px solid var(--card-border);}
+  .sessionbar{display:none; position:fixed; left:0; right:0; bottom:0; z-index:70; align-items:center; gap:8px; min-height:var(--sess-h); padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background:var(--card); border-top:1px solid var(--card-border);}
   body.in-day .sessionbar{display:flex;}
-  .sb-time{display:flex; align-items:center; gap:6px; min-width:76px; color:var(--muted); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums;}
+  .sb-time{display:flex; align-items:center; gap:6px; min-width:66px; color:var(--muted); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums;}
   .sb-prog{flex:1; min-width:0; font-size:13px; color:var(--muted);}
+  .sb-end{-webkit-appearance:none; appearance:none; min-height:var(--tap); padding:0 12px; border-radius:12px; border:1px solid var(--card-border); background:var(--icon-bg); color:var(--text); font-family:inherit; font-size:14px; font-weight:600;}
+  .sb-end[hidden]{display:none;}
   .sb-next{-webkit-appearance:none; appearance:none; min-height:var(--tap); padding:0 18px; border-radius:12px; border:0; background:var(--blue-btn); color:var(--on-accent); font-family:inherit; font-size:15px; font-weight:700;}
   .sb-next.ok{background:var(--green); color:var(--ink);}
   body.in-day .coach-sheet{bottom:0; z-index:80; height:88vh; height:min(88dvh, 760px);}
@@ -1660,6 +1662,19 @@
   .sd-stat span{font-size:13px; color:var(--muted);}
   .sd-li{display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-top:1px solid var(--card-border); font-size:14px;}
   .sd-li .ui-ic{color:var(--amber); margin-top:1px;}
+  .sd-alert{display:flex; align-items:flex-start; gap:10px; margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(242,169,59,0.12); border:1px solid rgba(242,169,59,0.45); font-size:13.5px; line-height:1.35;}
+  .sd-alert .ui-ic{color:var(--amber); margin-top:1px; flex-shrink:0;}
+  .sd-cmp{margin-top:14px; padding-top:12px; border-top:1px solid var(--card-border);}
+  .sd-cmp-head{font-size:13.5px; font-weight:700; margin-bottom:6px;}
+  .sd-cmp-row{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 0; font-size:13px; border-bottom:1px solid var(--card-border);}
+  .sd-cmp-row:last-child{border-bottom:0;}
+  .sd-cmp-name{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .sd-cmp-right{display:flex; align-items:center; gap:8px; flex-shrink:0; font-variant-numeric:tabular-nums;}
+  .sd-cmp-cur{color:var(--muted); font-size:12px;}
+  .sd-cmp-delta{font-weight:700; min-width:54px; text-align:right;}
+  .sd-cmp-delta.up{color:var(--green);}
+  .sd-cmp-delta.down{color:var(--red);}
+  .sd-cmp-delta.eq, .sd-cmp-delta.first{color:var(--muted); font-weight:600;}
   .sd-btns{display:grid; grid-gap:8px; gap:8px; margin-top:16px;}
   .sd-btns button{-webkit-appearance:none; appearance:none; min-height:48px; border-radius:16px; border:1px solid var(--card-border); background:var(--icon-bg); color:var(--text); font-family:inherit; font-size:15px; font-weight:700;}
   .sd-btns .pri{background:var(--blue-btn); border-color:var(--blue-btn); color:var(--on-accent);}
@@ -1715,7 +1730,7 @@
 
   /* Botones con icono: icono y texto centrados entre sí y en el botón (antes el icono quedaba hasta 6 px más alto que el texto) */
   button{font-family:inherit;}
-  .day-back, .day-compare-btn, .week-summary-btn, .refresh-btn, .day-edit-btn, .log-add, .accept-btn, .undo-btn, .modal-btn, .ed-archive-btn, .exp-btn, .exp-chip, .sum-add-btn, .dl-btn, .sr-go, .sb-next, .rc-btn, .edit-order-btn, .link-btn, .coach-chip, .summary-close, .pg-close, .coach-icon{display:inline-flex; align-items:center; justify-content:center; gap:6px; line-height:1.2; text-align:center;}
+  .day-back, .day-compare-btn, .week-summary-btn, .refresh-btn, .day-edit-btn, .log-add, .accept-btn, .undo-btn, .modal-btn, .ed-archive-btn, .exp-btn, .exp-chip, .sum-add-btn, .dl-btn, .sr-go, .sb-end, .sb-next, .rc-btn, .edit-order-btn, .link-btn, .coach-chip, .summary-close, .pg-close, .coach-icon{display:inline-flex; align-items:center; justify-content:center; gap:6px; line-height:1.2; text-align:center;}
   .day-compare-btn, .refresh-btn, .day-edit-btn, .accept-btn, .undo-btn, .ed-archive-btn{display:flex;}
   .ex-bar .day-compare-btn{display:inline-flex;}
 

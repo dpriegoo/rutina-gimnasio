@@ -195,6 +195,38 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   w.hideSessionDone(false); assert.strictEqual(sd.style.display, 'none');
   w.eval('trainJustLogged = true'); w.maybeShowSessionDone(); await sleep(900); assert.strictEqual(sd.style.display, 'none', 'solo una vez por día y semana');
   w._progressCache = NAMES.flatMap(n => sets(hoy, n, 30, [10, 10, 10])); assert(/sin comparación justa/.test(text({ textContent: w.sessionDoneHtml(w.eval('DAYS')[0], w.sessionStats(w.eval('DAYS')[0])) }).replace(/<[^>]+>/g, ' ')), 'si la semana pasada no estaba completa no se compara');
+  // terminar antes sin haber completado todos los ejercicios
+  const endBtn = d.getElementById('sbEnd');
+  w._progressCache = []; w.updateCardHighlights(); w.renderSessionBar();
+  assert(endBtn.hidden, 'sin series registradas, no sale el botón de terminar antes');
+  w._progressCache = [].concat(
+    NAMES.flatMap(n => sets(lwDay(0), n, 30, [10, 10, 10])),
+    sets(hoy, NAMES[0], 30, [10, 10, 10]),
+    sets(hoy, NAMES[1], 30, [10, 10, 10])
+  );
+  w.updateCardHighlights(); w.renderSessionBar();
+  assert(!endBtn.hidden && text(endBtn) === 'Terminar', 'con series hechas y ejercicios pendientes, sale el botón Terminar');
+  w.finishSessionEarly();
+  assert.strictEqual(sd.style.display, 'flex', 'terminar antes abre el resumen de sesión');
+  assert.strictEqual(text(d.getElementById('sdTitle')), 'Sesión terminada');
+  assert(/0 % vs\. mismos ejercicios/.test(text(d.getElementById('sdBody'))), 'compara solo con los mismos ejercicios: ' + text(d.getElementById('sdBody')));
+  assert(/Te quedan 5 ejercicios de este día/.test(text(d.getElementById('sdBody'))));
+  assert(d.getElementById('sdBody').querySelector('.sd-alert') && /No estás registrando el RIR; si no lo haces, la progresión no será adecuada/.test(text(d.getElementById('sdBody'))), 'alerta si no hay RIR registrado');
+  assert(d.getElementById('sdBody').querySelector('.sd-cmp') && /Comparativa con anteriores: mantienes 2/.test(text(d.getElementById('sdBody'))), 'resumen comparativo por ejercicio: ' + text(d.getElementById('sdBody')));
+  w.hideSessionDone(false);
+  // con RIR anotado y una subida de peso, desaparece la alerta y refleja la subida
+  w._progressCache = [].concat(
+    NAMES.flatMap(n => sets(lwDay(0), n, 30, [10, 10, 10]).map(x => n === NAMES[1] ? Object.assign({}, x, { RIR: 2 }) : x)),
+    sets(hoy, NAMES[0], 35, [10, 10, 10]).map(x => Object.assign({}, x, { RIR: 2 })),
+    sets(hoy, NAMES[1], 30, [10, 10, 10]).map(x => Object.assign({}, x, { RIR: 2 }))
+  );
+  w.updateCardHighlights(); w.finishSessionEarly();
+  assert(!d.getElementById('sdBody').querySelector('.sd-alert'), 'con RIR anotado no sale alerta');
+  assert(/Comparativa con anteriores: subes en 1, mantienes 1/.test(text(d.getElementById('sdBody'))), 'muestra subida y mantenimiento: ' + text(d.getElementById('sdBody')));
+  w.hideSessionDone(false);
+  w._progressCache = NAMES.flatMap(n => sets(hoy, n, 30, [10, 10, 10]));
+  w.updateCardHighlights(); w.renderSessionBar();
+  assert(endBtn.hidden, 'al completar todos los ejercicios, se oculta el botón secundario (sbNext ya es Terminar)');
 
   // ---------- 7) Comparaciones justas ----------
   const mk = (thisW) => { w._progressCache = [].concat(NAMES.flatMap(n => sets(lwDay(1), n, 50, [10, 10, 10])), thisW); w.updateCardHighlights(); };

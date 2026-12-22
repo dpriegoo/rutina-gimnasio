@@ -395,6 +395,12 @@ function sessionFmt(ms){
 }
 function sessionAllDone(){ const c = exerciseCards(); return c.length > 0 && c.every(x => x.classList.contains('done')); }
 
+function dayHasSetsThisWeek(day){
+  if (!day) return false;
+  const ws = getWeekStart();
+  return myRows().some(r => r['Día'] === day.name && !isWarmupRow(r) && parseLocalDate(r['Fecha']) >= ws);
+}
+
 function renderSessionBar(){
   const bar = document.getElementById('sessionBar'); if (!bar || !dayScreenOpen) return;
   const start = sessionStartGet(), t = document.getElementById('sbTime');
@@ -404,8 +410,12 @@ function renderSessionBar(){
   document.getElementById('sbProg').textContent = n + ' de ' + cards.length + ' ejercicios' + (est ? ' · quedan ≈ ' + est + ' min' : '');
   const next = document.getElementById('sbNext'), all = sessionAllDone();
   next.textContent = all ? 'Terminar' : 'Siguiente'; next.classList.toggle('ok', all);
+  const endBtn = document.getElementById('sbEnd');
+  if (endBtn) endBtn.hidden = all || !dayHasSetsThisWeek(DAYS[currentDay]);
 }
 setInterval(() => { if (typeof dayScreenOpen !== 'undefined' && dayScreenOpen) renderSessionBar(); }, 1000);
+
+function finishSessionEarly(){ showSessionDone(true); }
 
 function sessionNext(){
   if (sessionAllDone()) { trainJustLogged = true; showSessionDone(true); return; }
@@ -444,12 +454,47 @@ function sessionStats(day){
   const thisW = rows.filter(r => inWeek(r, ws)), lastW = rows.filter(r => inWeek(r, lw));
   const vol = a => Math.round(a.reduce((s, r) => s + rowVolume(r), 0));
   const sets = thisW.reduce((s, r) => s + (Number(r['Series']) || 0), 0);
-  const lastComplete = names.length > 0 && names.every(n => lastW.filter(r => r['Ejercicio'] === n).reduce((s, r) => s + (Number(r['Series']) || 0), 0) >= weeklyTargetFor(lw));
+  const target = weeklyTarget(), lwTarget = weeklyTargetFor(lw);
+  const doneCount = names.filter(n => thisW.filter(r => r['Ejercicio'] === n).reduce((s, r) => s + (Number(r['Series']) || 0), 0) >= target).length;
+  const allDone = names.length > 0 && doneCount === names.length;
+  const doneNames = names.filter(n => thisW.some(r => r['Ejercicio'] === n));
+  const cmpNames = allDone ? names : doneNames;
+  const lastCmpW = allDone ? lastW : lastW.filter(r => doneNames.indexOf(r['Ejercicio']) >= 0);
+  const lastComplete = cmpNames.length > 0 && cmpNames.every(n => lastW.filter(r => r['Ejercicio'] === n).reduce((s, r) => s + (Number(r['Series']) || 0), 0) >= lwTarget);
   const records = [];
   names.forEach(n => {
     const m = bestMarkInWeek(day.name, n, ws, '');
     if (m && !m.timed && m.rm) { const prev = bestBeforeWeek(day.name, n); if (prev && m.rm > prev * 1.0001) records.push({ name: n, rm: m.rm }); }
   });
+  // Comparativa por ejercicio frente a la última semana normal (o última sesión previa si esa semana faltó)
+  const wsStr = localDateStr(ws);
+  const cmp = [];
+  if (typeof pgWeekValue === 'function') {
+    doneNames.forEach(n => {
+      const cur = pgWeekValue(n, ws, day.name, true);
+      if (!cur) return;
+      let prev = pgWeekValue(n, lw, day.name);
+      if (!prev && typeof exerciseSeries === 'function') {
+        const older = exerciseSeries(n).sessions.filter(x => x.fecha < wsStr);
+        if (older.length) {
+          const last = older[older.length - 1];
+          prev = { value: last.value, peso: last.peso, reps: last.reps, timed: last.timed };
+        }
+      }
+      const curTxt = cur.timed ? (cur.reps + 's') : (fmtNum(cur.peso, 2) + 'kg × ' + cur.reps);
+      if (!prev || !(prev.value > 0)) { cmp.push({ name: n, curTxt: curTxt, status: 'first', deltaTxt: '1ª vez' }); return; }
+      if (cur.timed) {
+        const d = cur.reps - prev.reps;
+        const status = d > 0 ? 'up' : (d < 0 ? 'down' : 'eq');
+        cmp.push({ name: n, curTxt: curTxt, status: status, deltaTxt: d === 0 ? 'Igual' : ((d > 0 ? '+' : '−') + Math.abs(d) + 's') });
+      } else {
+        const pct = (cur.value / prev.value - 1) * 100;
+        const status = pct >= 1 ? 'up' : (pct <= -1 ? 'down' : 'eq');
+        const deltaTxt = status === 'eq' ? 'Igual' : ((pct > 0 ? '+' : '−') + fmtNum(Math.abs(pct), 1) + ' %');
+        cmp.push({ name: n, curTxt: curTxt, status: status, deltaTxt: deltaTxt });
+      }
+    });
+  }
   // Plan cumplido: series con tantas repeticiones como las previstas (de los planes guardados esta semana)
   let planned = 0, met = 0;
   const plans = rxLoadPlans();
@@ -464,16 +509,18 @@ function sessionStats(day){
   // Series de hoy con el RIR anotado (sin las de tiempo): cuantas más, más fino el ajuste en vivo y la próxima sesión
   const hoyRows = rows.filter(r => String(r['Fecha']).slice(0, 10) === localDateStr() && !isTimedExercise(r['Ejercicio']));
   const rirKnown = hoyRows.filter(r => (typeof rowRir === 'function' ? rowRir(r) : null) !== null).length;
-  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastW), lastComplete: lastComplete, refNormal: refNormal, records: records, planned: planned, met: met, next: next, durationMs: start ? Date.now() - start : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
+  return { sets: sets, volume: vol(thisW), lastVolume: vol(lastCmpW), lastComplete: lastComplete, partial: !allDone, pendingEx: names.length - doneCount, refNormal: refNormal, records: records, cmp: cmp, planned: planned, met: met, next: next, durationMs: start ? Date.now() - start : null, exercises: names.length, rirKnown: rirKnown, rirTotal: hoyRows.length };
 }
 
 function sessionDoneHtml(day, s){
   const dn = day.name.split('·')[0].trim();
+  const inDeload = typeof deloadActive === 'function' && deloadActive();
   let cmpTxt = 'Volumen · sin comparación justa';
-  if (deloadActive()) cmpTxt = 'Volumen · semana de descarga (baja a propósito)';
+  if (inDeload) cmpTxt = 'Volumen · semana de descarga (baja a propósito)';
   else if (s.lastComplete && s.lastVolume > 0) {
     const pct = Math.round((s.volume - s.lastVolume) / s.lastVolume * 100);
-    cmpTxt = 'Volumen · ' + (pct >= 0 ? '+' : '−') + Math.abs(pct) + (s.refNormal ? ' % vs. última semana normal' : ' % vs. semana pasada');
+    const refTxt = s.partial ? ('mismos ejercicios (' + (s.refNormal ? 'última normal' : 'sem. pasada') + ')') : (s.refNormal ? 'última semana normal' : 'semana pasada');
+    cmpTxt = 'Volumen · ' + (pct >= 0 ? '+' : '−') + Math.abs(pct) + ' % vs. ' + refTxt;
   }
   const stats =
     '<div class="sd-stat"><b>' + (s.durationMs && s.durationMs < 8 * 3600e3 ? Math.max(1, Math.round(s.durationMs / 60000)) + ' min' : '—') + '</b><span>Duración</span></div>' +
@@ -481,9 +528,37 @@ function sessionDoneHtml(day, s){
     '<div class="sd-stat"><b>' + fmtNum(s.volume, 0) + ' kg</b><span>' + cmpTxt + '</span></div>' +
     '<div class="sd-stat"><b>' + (s.planned ? s.met + ' de ' + s.planned : '—') + '</b><span>Series dentro del plan</span></div>';
   const recs = s.records.slice(0, 4).map(r => '<div class="sd-li">' + uiIcon('trophy') + '<div><b>' + escHtml(r.name) + '</b><br><span class="mini-sub">Nueva mejor marca: 1RM estimado ' + fmtNum(r.rm, 1) + ' kg</span></div></div>').join('');
-  const nextTxt = s.next >= 0 ? 'Siguiente día pendiente: <b>' + escHtml(DAYS[s.next].name.split('·')[0].trim()) + '</b>' + (DAYS[s.next].name.split('·')[1] ? ' · ' + escHtml(DAYS[s.next].name.split('·')[1].trim()) : '') : 'Has completado todos los días de la semana.';
-  const rirTxt = s.rirTotal ? '<div class="sd-rir mini-sub">RIR anotado en ' + s.rirKnown + ' de ' + s.rirTotal + ' series de hoy' + (s.rirKnown < s.rirTotal ? '. Con el RIR de cada serie el plan se ajusta mejor (hoy y la próxima vez).' : '. Así el plan se ajusta con datos reales.') + '</div>' : '';
-  return '<div class="sd-grid">' + stats + '</div>' + rirTxt + (recs ? '<div style="margin-top:14px">' + recs + '</div>' : '') +
+  const nextDayTxt = s.next >= 0 ? 'Siguiente día pendiente: <b>' + escHtml(DAYS[s.next].name.split('·')[0].trim()) + '</b>' + (DAYS[s.next].name.split('·')[1] ? ' · ' + escHtml(DAYS[s.next].name.split('·')[1].trim()) : '') : 'Has completado todos los días de la semana.';
+  const nextTxt = s.partial && s.pendingEx > 0
+    ? 'Te ' + (s.pendingEx === 1 ? 'queda 1 ejercicio' : 'quedan ' + s.pendingEx + ' ejercicios') + ' de este día. Puedes retomarlos o encajarlos desde el resumen semanal.' + (s.next >= 0 ? '<br>' + nextDayTxt : '')
+    : nextDayTxt;
+  let rirTxt = '';
+  if (s.rirTotal) {
+    if (s.rirKnown === 0) {
+      rirTxt = '<div class="sd-alert" role="alert">' + uiIcon('info') + '<div><b>No estás registrando el RIR; si no lo haces, la progresión no será adecuada.</b><div class="mini-sub" style="margin-top:2px;">Anótalo al acabar cada serie para que el plan ajuste pesos y repeticiones con datos reales.</div></div></div>';
+    } else {
+      rirTxt = '<div class="sd-rir mini-sub">RIR anotado en ' + s.rirKnown + ' de ' + s.rirTotal + ' series de hoy' + (s.rirKnown < s.rirTotal ? '. Con el RIR de cada serie el plan se ajusta mejor (hoy y la próxima vez).' : '. Así el plan se ajusta con datos reales.') + '</div>';
+    }
+  }
+  let cmpHtml = '';
+  if (s.cmp && s.cmp.length) {
+    if (inDeload) {
+      cmpHtml = '<div class="sd-cmp"><div class="sd-cmp-head">Semana de descarga: no se compara el rendimiento con semanas normales.</div></div>';
+    } else {
+      const up = s.cmp.filter(x => x.status === 'up').length;
+      const eq = s.cmp.filter(x => x.status === 'eq').length;
+      const down = s.cmp.filter(x => x.status === 'down').length;
+      const bits = [];
+      if (up) bits.push('subes en ' + up);
+      if (eq) bits.push('mantienes ' + eq);
+      if (down) bits.push('bajas en ' + down);
+      const head = bits.length ? ('Comparativa con anteriores: ' + bits.join(', ')) : 'Primera sesión registrada de estos ejercicios';
+      cmpHtml = '<div class="sd-cmp"><div class="sd-cmp-head">' + head + '</div>' +
+        s.cmp.map(x => '<div class="sd-cmp-row"><span class="sd-cmp-name">' + escHtml(x.name) + '</span><span class="sd-cmp-right"><span class="sd-cmp-cur">' + escHtml(x.curTxt) + '</span><span class="sd-cmp-delta ' + x.status + '">' + escHtml(x.deltaTxt) + '</span></span></div>').join('') +
+        '</div>';
+    }
+  }
+  return '<div class="sd-grid">' + stats + '</div>' + rirTxt + cmpHtml + (recs ? '<div style="margin-top:14px">' + recs + '</div>' : '') +
     '<div class="sd-li" style="border-top:1px solid var(--card-border);margin-top:6px"><span>' + nextTxt + '</span></div>' +
     '<div class="sd-btns"><button type="button" class="pri" onclick="hideSessionDone(true)">Listo</button><button type="button" onclick="hideSessionDone(false); showWeekSummary()">Ver el resumen de la semana</button></div>';
 }
@@ -496,6 +571,7 @@ function showSessionDone(force){
   try { localStorage.setItem(key, '1'); } catch (e) {}
   restSkip();
   const box = document.getElementById('sessDone'), card = document.getElementById('sdCard');
+  document.getElementById('sdTitle').textContent = sessionAllDone() ? 'Sesión completada' : 'Sesión terminada';
   document.getElementById('sdSub').textContent = day.name;
   document.getElementById('sdBody').innerHTML = sessionDoneHtml(day, sessionStats(day));
   box.style.display = 'flex'; _sdPrev = document.activeElement; card.focus({ preventScroll: true });

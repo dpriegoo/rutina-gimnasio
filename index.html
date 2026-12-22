@@ -16,7 +16,7 @@
 <title>IronLog · Rutina de fuerza</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js" defer></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="styles.css?v=3f493924">
+<link rel="stylesheet" href="styles.css?v=bc69386e">
 </head>
 <body>
 
@@ -356,6 +356,7 @@
 <div class="sessionbar" id="sessionBar">
   <div class="sb-time"><span data-ic="timer"></span><span id="sbTime">--:--</span></div>
   <div class="sb-prog" id="sbProg"></div>
+  <button type="button" class="sb-end" id="sbEnd" onclick="finishSessionEarly()" hidden>Terminar</button>
   <button type="button" class="sb-next" id="sbNext" onclick="sessionNext()">Siguiente</button>
 </div>
 
@@ -378,7 +379,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite">Guardado ✓</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script>window.IRONLOG_BUILD = '7ddb7297'; // lo escribe tools/stamp.js</script>
+<script>window.IRONLOG_BUILD = '34ee234f'; // lo escribe tools/stamp.js</script>
 <script src="js/motion.js?v=7298014a"></script>
 <script src="js/config.js?v=4d929179"></script>
 <script src="js/ui-icons.js?v=bcc3f18b"></script>
@@ -402,7 +403,7 @@
 <script src="js/hypertrophy.js?v=17072752"></script>
 <script src="js/checkin.js?v=4398e89b"></script>
 <script src="js/state-sync.js?v=873a48fb"></script>
-<script src="js/training.js?v=2138721f"></script>
+<script src="js/training.js?v=5c080176"></script>
 <script src="js/rir.js?v=c5f677b1"></script>
 <script src="js/plan-panel.js?v=7aeab0e3"></script>
 <script src="js/export.js?v=9f62545b"></script>
