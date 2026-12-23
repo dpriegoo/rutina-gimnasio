@@ -1453,9 +1453,9 @@
   .exp-field{display:block; min-width:0; font-size:13px; color:var(--muted); margin-top:10px;}
   .exp-range .exp-field{margin-top:0;}
   .exp-date, .exp-field .metric-select{display:block; box-sizing:border-box; width:100%; max-width:100%; min-width:0; margin:4px 0 0;}
-  .exp-date{-webkit-appearance:none; appearance:none; height:var(--tap); line-height:normal; border-radius:12px; border:1px solid var(--card-border); background:var(--icon-bg); color:var(--text); padding:0 10px; font-family:inherit; color-scheme:dark;}
-  .exp-date::-webkit-date-and-time-value{text-align:left; min-height:1.2em;}
-  .exp-date::-webkit-datetime-edit{padding:0;}
+  .exp-date{display:flex; align-items:center; -webkit-appearance:none; appearance:none; min-height:var(--tap); height:var(--tap); line-height:normal; border-radius:12px; border:1px solid var(--card-border); background:var(--icon-bg); color:var(--text); padding:0 12px; font-family:inherit; font-size:16px; color-scheme:dark;}
+  .exp-date::-webkit-date-and-time-value{display:flex; align-items:center; text-align:left; min-height:100%; margin:0;}
+  .exp-date::-webkit-datetime-edit{padding:0; display:inline-flex; align-items:center;}
   .exp-check{display:flex; align-items:center; min-height:var(--tap); font-size:14px; color:var(--text);}
   .exp-check input{width:22px; height:22px; flex:0 0 auto; margin:0 12px 0 0;}
   .exp-preview{margin-top:6px; font-size:13px; color:var(--muted); min-height:18px;}
