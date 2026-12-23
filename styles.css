@@ -1815,6 +1815,9 @@
   .dp-plan-row label{font-size:13px; font-weight:600; color:var(--muted);}
   .dp-plan-row select{flex:1; min-width:0; min-height:var(--tap); font-size:16px; font-family:inherit; font-weight:600; color:var(--text); background:transparent; border:0; text-align:right; outline:none; -webkit-appearance:none; appearance:none; padding-right:4px;}
   .dp-plan-note{margin:6px 18px 0; font-size:12px; color:var(--muted); line-height:1.4;}
+  .dp-closing-wrap{margin:10px 16px 0;}
+  .dp-closing-btn{-webkit-appearance:none; appearance:none; width:100%; min-height:var(--tap); padding:10px 14px; border-radius:16px; border:1px dashed var(--blue); background:rgba(63,124,240,0.08); color:var(--blue-text); font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; text-align:center;}
+  .dp-closing-btn.on{border-style:solid; background:rgba(63,124,240,0.18);}
   @media (max-width:359px){
     /* en pantallas muy estrechas la etiqueta cede su sitio a las casillas (el grupo conserva su nombre accesible) */
     .rc-rir-lbl{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}

@@ -191,6 +191,23 @@ function renderDayPicker(){
       noteEl.style.display = msg ? '' : 'none';
     }
   }
+  const closeWrap = document.getElementById('dpClosingWrap');
+  if (closeWrap && typeof isWeekClosingActive === 'function') {
+    const closingOn = isWeekClosingActive();
+    const active = ROUTINE ? ROUTINE.days.filter(d => d.groups.some(g => g.exercises.some(ex => !ex.archived))) : [];
+    const startedAny = active.some(d => typeof isDayStarted === 'function' && isDayStarted(d));
+    const pendingCount = active.filter(d => typeof isDayComplete === 'function' && !isDayComplete(d)).length;
+    if (closingOn || (startedAny && pendingCount >= 2)) {
+      closeWrap.style.display = '';
+      closeWrap.innerHTML = '<button type="button" class="dp-closing-btn' + (closingOn ? ' on' : '') + '" onclick="toggleWeekClosing()">' +
+        uiIcon(closingOn ? 'undo' : 'target', 's') +
+        (closingOn ? 'Restaurar rutina normal de la semana' : 'Solo me queda 1 día esta semana · adaptar último día') +
+        '</button>';
+    } else {
+      closeWrap.style.display = 'none';
+      closeWrap.innerHTML = '';
+    }
+  }
   const sug = suggestedDayIdx();
   const sig = DAYS.map(d => d.name).join('|');
 

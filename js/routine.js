@@ -51,9 +51,12 @@ function rebuildDays(){
       .filter(g => g.exercises.length > 0),
   }));
   const count = (typeof getWeekSessionCount === 'function') ? getWeekSessionCount() : active.length;
-  DAYS = (count < active.length && typeof buildAdaptiveWeekDays === 'function')
+  const base = (count < active.length && typeof buildAdaptiveWeekDays === 'function')
     ? buildAdaptiveWeekDays(active, count)
     : active;
+  DAYS = (typeof isWeekClosingActive === 'function' && isWeekClosingActive() && typeof buildWeekClosingDays === 'function')
+    ? buildWeekClosingDays(base)
+    : base;
   EXERCISE_GROUP_MAP = null;
   TIMED_NAMES = null;
 }

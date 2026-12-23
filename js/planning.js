@@ -550,3 +550,108 @@ function buildAdaptiveWeekDays(activeDays, count){
     return groups.length ? { name: d.name, groups: groups } : activeDays[idx % activeDays.length];
   });
 }
+
+// ---- Cierre de semana: condensar lo que falta en un último día ----
+function weekClosingKey(profile){
+  return 'weekClosing_' + (profile || '') + '_' + localDateStr(getWeekStart());
+}
+
+function isWeekClosingActive(){
+  const profile = typeof getProfile === 'function' ? getProfile() : '';
+  if (!profile) return false;
+  try { return localStorage.getItem(weekClosingKey(profile)) === '1'; } catch (e) { return false; }
+}
+
+function toggleWeekClosing(){
+  const profile = typeof getProfile === 'function' ? getProfile() : '';
+  if (!profile) return;
+  const next = !isWeekClosingActive();
+  try {
+    if (next) localStorage.setItem(weekClosingKey(profile), '1');
+    else localStorage.removeItem(weekClosingKey(profile));
+  } catch (e) {}
+  if (typeof rebuildDays === 'function') rebuildDays();
+  if (typeof currentDay !== 'undefined' && currentDay >= DAYS.length) currentDay = 0;
+  if (typeof refreshRoutineViews === 'function') refreshRoutineViews();
+}
+
+function buildWeekClosingDays(activeDays){
+  if (!Array.isArray(activeDays) || !activeDays.length) return activeDays;
+  const ws = getWeekStart();
+  const today = localDateStr(new Date());
+  const todayMs = parseLocalDate(today).getTime();
+  const rows = (typeof myRows === 'function' ? myRows() : []).filter(r => !isWarmupRow(r) && r['Fecha']);
+
+  const weekSetsByZone = {};
+  const lastZoneDate = {};
+  const doneExThisWeek = new Set();
+  Object.keys(MUSCLE_ZONES).forEach(z => { weekSetsByZone[z] = 0; });
+
+  rows.forEach(r => {
+    const f = String(r['Fecha']).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+    if (parseLocalDate(f) >= ws) doneExThisWeek.add(r['Ejercicio']);
+    const g = typeof preciseGroupForRow === 'function' ? preciseGroupForRow(r) : (r['Grupo'] !== 'Brazos' ? r['Grupo'] : null);
+    const z = g ? zoneKeyForLabel(g) : null;
+    if (z) {
+      if (!lastZoneDate[z] || f > lastZoneDate[z]) lastZoneDate[z] = f;
+      if (parseLocalDate(f) >= ws) weekSetsByZone[z] += (Number(r['Series']) || 0);
+    }
+  });
+
+  const daysSince = z => lastZoneDate[z] ? Math.round((todayMs - parseLocalDate(lastZoneDate[z]).getTime()) / 864e5) : Infinity;
+
+  // Zonas ordenadas por: recuperadas (>= 2 días) primero, y menos series esta semana (core al final)
+  const zones = Object.keys(MUSCLE_ZONES).sort((a, b) => {
+    const ra = daysSince(a) >= 2 ? 0 : 1, rb = daysSince(b) >= 2 ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    const sa = weekSetsByZone[a] + (a === 'core' ? 4 : 0);
+    const sb = weekSetsByZone[b] + (b === 'core' ? 4 : 0);
+    return sa - sb;
+  });
+
+  // Pool de ejercicios únicos de la rutina
+  const pool = [];
+  const seen = new Set();
+  activeDays.forEach(d => (d.groups || []).forEach(g => (g.exercises || []).forEach(ex => {
+    if (seen.has(ex.name)) return;
+    seen.add(ex.name);
+    const label = ex.canonical || (typeof EXERCISE_GROUP_OVERRIDES !== 'undefined' && EXERCISE_GROUP_OVERRIDES[ex.name]) || (g.label === 'Brazos' ? null : g.label);
+    const z = label ? zoneKeyForLabel(label) : null;
+    const cat = ex.categoria_fatiga || (typeof rxInferCat === 'function' ? rxInferCat(ex) : 'accesorio');
+    pool.push({ ex: ex, zone: z, label: label || g.label, isHeavy: cat === 'pesado' });
+  })));
+
+  const picked = [];
+  const pickedNames = new Set();
+  const pickOne = (z, allowUsedThisWeek) => {
+    const cands = pool.filter(p => p.zone === z && !pickedNames.has(p.ex.name) && (allowUsedThisWeek || !doneExThisWeek.has(p.ex.name)))
+      .sort((a, b) => (a.isHeavy === b.isHeavy ? 0 : (a.isHeavy ? -1 : 1)));
+    if (!cands.length) return false;
+    pickedNames.add(cands[0].ex.name);
+    picked.push(cands[0]);
+    return true;
+  };
+
+  // Ronda 1: 1 ejercicio (priorizando básicos) de cada zona recuperada hasta 7 ejercicios
+  zones.forEach(z => { if (picked.length < 7 && daysSince(z) >= 2) pickOne(z, false) || pickOne(z, true); });
+  // Ronda 2: segundo ejercicio para las zonas grandes más rezagadas si aún caben
+  zones.forEach(z => { if (picked.length < 7 && daysSince(z) >= 2 && z !== 'core') pickOne(z, false) || pickOne(z, true); });
+  // Respaldo si casi todas las zonas estaban fatigadas
+  if (picked.length < 4) zones.forEach(z => { if (picked.length < 6) pickOne(z, true); });
+
+  const byLabel = {};
+  const labelOrder = [];
+  picked.forEach(p => {
+    const lbl = p.label === 'Deltoides' ? 'Hombros' : p.label;
+    if (!byLabel[lbl]) { byLabel[lbl] = []; labelOrder.push(lbl); }
+    byLabel[lbl].push(p.ex);
+  });
+  const closingDay = {
+    name: 'Último día · ' + (labelOrder.slice(0, 3).join(', ') || 'Cierre de semana'),
+    groups: labelOrder.map(l => ({ label: l, exercises: byLabel[l] })),
+  };
+
+  const kept = activeDays.filter(d => (typeof isDayStarted === 'function' && isDayStarted(d)));
+  return kept.concat([closingDay]);
+}

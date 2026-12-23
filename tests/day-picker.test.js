@@ -112,6 +112,18 @@ const { boot } = require('./page-helper');
   assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 5, 'volver a 5 restaura la rutina completa');
   assert.strictEqual(d.getElementById('dpPlanNote').style.display, 'none', 'con 5 días oculta la nota de adaptación');
 
+  // 14) Cierre de semana: tras 3 días hechos (Día 4, Día 3, Día 2), adaptar el último día
+  w._progressCache = completeDay(3, add(hoy, -2)).concat(completeDay(2, ayer)).concat(completeDay(1, hoy));
+  w.renderDayPicker();
+  assert.notStrictEqual(d.getElementById('dpClosingWrap').style.display, 'none', 'muestra el botón de último día tras entrenar esta semana');
+  w.toggleWeekClosing();
+  const closingDays = w.eval('DAYS');
+  assert.strictEqual(closingDays.length, 4, 'mantiene los 3 días ya entrenados + 1 día de cierre');
+  assert(/Último día/.test(closingDays[3].name), 'el 4º día es el día de cierre: ' + closingDays[3].name);
+  assert.strictEqual(w.suggestedDayIdx(), 3, 'marca el día de cierre como Toca hoy');
+  w.toggleWeekClosing();
+  assert.strictEqual(w.eval('DAYS').length, 5, 'al desactivar vuelve a los 5 días normales');
+
   w.close();
   console.log('OK day-picker: sugerencia de "Toca hoy" por historial reciente y descanso de 48 h');
   process.exit(0);
