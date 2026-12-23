@@ -101,6 +101,16 @@ const J = x => JSON.parse(JSON.stringify(x));
   const saved = J(w.rxLoadPlans())['Press banca plano|']; assert.strictEqual(saved.fecha, hoy); assert.deepStrictEqual(saved.targets, [6, 6, 6]);
   // tu rutina por defecto: todos los ejercicios tienen especificación coherente
   w.eval('DAYS').forEach(d => d.groups.forEach(g => g.exercises.forEach(e => { const sp = J(w.prescriptionSpec(e)); assert(sp.rango[0] > 0 && sp.rango[1] >= sp.rango[0] && sp.rir.length === 3 && sp.descanso[0] > 0, e.name); })));
+  // tope en serie 1 con margen (RIR >= objetivo) varias sesiones seguidas -> sube peso sin esperar a 8·8·8
+  { const jalon = ex('Jalón al pecho agarre neutro', '3 · 6-8');
+    const rirSes = f => [8, 7, 6].map((rp, i) => row(f, 'Jalón al pecho agarre neutro', 50, rp, { RIR: [2, 1, 1][i], 'Día': 'Día 2 · Dorsales, bíceps y core' }));
+    w._progressCache = rirSes('2026-11-10').concat(rirSes('2026-11-14')).concat(rirSes('2026-11-18'));
+    w.localStorage.removeItem('rxPlans_David');
+    const pj = plan(jalon); assert.strictEqual(pj.peso, 52.5, '3 sesiones seguidas en 8 con RIR 2 en serie 1: debe subir carga aunque series 2-3 sean 7·6');
+    // si solo hubo 1 sesión en 8·7·6 con RIR 2·1·1 (sin plan previo), regla 3 no repite 8·7·6 idéntico sino que pide +1 rep
+    w._progressCache = rirSes('2026-11-18');
+    const pj1 = plan(jalon); assert.strictEqual(pj1.peso, 50); assert.deepStrictEqual(pj1.sets.map(x => x.reps), [8, 8, 6], 'sin plan previo, no repite exactamente 8·7·6');
+    assert(J(w.hyMicroOptions(5)).includes(2.5), 'en máquinas de 5 en 5 ofrece 2,5 kg como salto pequeño'); }
   console.log('OK prescripción: especificación por ejercicio, doble progresión con RIR, máquinas, calentamientos y tiempo');
   r.w.close(); process.exit(0);
 })().catch(e => { console.error('FALLO:', e.message); if (e.stack) console.error(e.stack.split('\n').slice(1, 4).join('\n')); process.exit(1); });

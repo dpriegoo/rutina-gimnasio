@@ -194,7 +194,7 @@ function hyBlockNoteHtml(logId, exName, variante){
 // ---------- 3) Saltos pequeños ----------
 // undefined: no lo has dicho; 0: no tienes; > 0: el salto pequeño de ese ejercicio en esa máquina
 function hyMicro(exName, variante){ const v = hyPref('micro')[exName + '|' + (variante || '')]; return v === undefined ? null : Number(v); }
-function hyMicroOptions(step){ return [0.5, 1, 1.25, 2].filter(x => x < step - 0.001); }
+function hyMicroOptions(step){ return [0.5, 1, 1.25, 2, 2.5].filter(x => x < step - 0.001); }
 function hyMicroSet(logId, n){
   const card = trainCard(logId); if (!card) return;
   hySetPref('micro', card._ex.name + '|' + cardVariant(card), n === null ? undefined : n);

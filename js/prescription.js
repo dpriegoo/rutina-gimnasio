@@ -256,15 +256,26 @@ function rxPlanNormal(ex, variante){
     return mk(L + step, [lo, lo, lo], 'Completaste ' + hi + ' repeticiones en las 3 series: sube ' + fmtNum(step, 2) + ' kg y vuelve a ' + lo + '.', { cambioCarga: step });
   }
   // 1b) Tope del rango en la serie 1 dos sesiones seguidas con esta carga (pero no en las 3): si tienes un salto más pequeño
-  //     que el habitual, se sube solo eso y las repeticiones se recalculan con tu capacidad (si no anotaste el RIR, el del plan)
+  //     que el habitual, se sube solo eso y las repeticiones se recalculan con tu capacidad (si no anotaste el RIR, el del plan).
+  //     Si no hay salto pequeño (o llevas 3+ sesiones así) y anotaste RIR >= objetivo en la serie 1, sube el salto normal (+step).
   if (!spec.timed && R[0] >= hi && sessions.length >= 2) {
     const prevS = sessions[sessions.length - 2], prevAt = prevS.sets.filter(s => s.peso === L);
     if (rxModalLoad(prevS.sets) === L && prevAt.length && prevAt[0].reps >= hi) {
       const micro = typeof hyMicro === 'function' ? hyMicro(ex.name, variante) : 0;
+      const calcRepsFor = P => [0, 1, 2].map(i => {
+        const c = R[i] + (Rir[i] === null ? spec.rir[i] : Rir[i]);
+        return Math.max(lo, Math.min(hi, Math.round(30 * (L * (1 + c / 30) / P - 1)) - spec.rir[i]));
+      });
       if (micro > 0 && micro < step) {
         const P = Math.round((L + micro) * 100) / 100;
-        const reps = [0, 1, 2].map(i => { const c = R[i] + (Rir[i] === null ? spec.rir[i] : Rir[i]); return Math.max(lo, Math.min(hi, Math.round(30 * (L * (1 + c / 30) / P - 1)) - spec.rir[i])); });
-        return mk(P, reps, 'Llegaste a ' + hi + ' en la serie 1 dos sesiones seguidas: sube solo ' + fmtNum(micro, 2) + ' kg (tu salto pequeño) y sigue sumando repeticiones.', { cambioCarga: micro, micro: micro });
+        return mk(P, calcRepsFor(P), 'Llegaste a ' + hi + ' en la serie 1 dos sesiones seguidas: sube solo ' + fmtNum(micro, 2) + ' kg (tu salto pequeño) y sigue sumando repeticiones.', { cambioCarga: micro, micro: micro });
+      }
+      const prev2S = sessions.length >= 3 ? sessions[sessions.length - 3] : null;
+      const prev2At = prev2S ? prev2S.sets.filter(s => s.peso === L) : [];
+      const threeInARow = prev2S && rxModalLoad(prev2S.sets) === L && prev2At.length && prev2At[0].reps >= hi;
+      if (Rir[0] !== null && Rir[0] >= spec.rir[0] && (micro === 0 || threeInARow)) {
+        const P = Math.round((L + step) * 100) / 100;
+        return mk(P, calcRepsFor(P), 'Llegaste a ' + hi + ' con margen en la serie 1 (' + rxRirLabel(Rir[0]) + ') varias sesiones seguidas: sube a ' + fmtNum(P, 2) + ' kg y consolida.', { cambioCarga: step });
       }
       if (micro === null) microAsk = true;
     }
@@ -287,6 +298,10 @@ function rxPlanNormal(ex, variante){
     if (nuevo < L) return mk(nuevo, [lo, lo, lo], 'Con ' + rxRirLabel(spec.rir[0]) + ' desde la primera serie, tu carga útil baja un poco: prueba ' + fmtNum(nuevo, 2) + ' kg y apunta a ' + lo + ' repeticiones.', { cambioCarga: cambio });
   }
   const reps = T.map(t => Math.max(lo, Math.min(hi, t)));
+  if (reps.every((v, i) => v === R[i])) {
+    const idx = reps.findIndex(v => v < hi);
+    if (idx >= 0) reps[idx]++;
+  }
   return mk(L, reps, 'Parte de ' + R.join('·') + ' (' + fmtNum(L, 2) + ' kg)' + (rirKnown ? ' y del RIR que anotaste (' + Rir.map(v => v === null ? '?' : v).join('·') + ')' : '') + ': reparto sostenible dejando margen en las primeras series.');
 }
 
