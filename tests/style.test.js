@@ -83,5 +83,6 @@ const iconBtn = css.match(/\n\s*(\.day-back, \.day-compare-btn[^{]*)\{([^}]*)\}/
 assert(iconBtn && /display:\s*inline-flex/.test(iconBtn[2]) && /align-items:\s*center/.test(iconBtn[2]) && /justify-content:\s*center/.test(iconBtn[2]), 'botones con icono: icono y texto centrados entre sí y en el botón');
 ['.day-compare-btn', '.week-summary-btn', '.exp-btn', '.day-back', '.refresh-btn'].forEach(k => assert(iconBtn[1].indexOf(k) >= 0, k + ' en la lista de botones centrados'));
 assert(/\n\s*button\{font-family:\s*inherit;\}/.test(css), 'los botones heredan la fuente de la app (antes algunos usaban la del sistema)');
+assert(!/\.ps-btns \.dl-btn\{[^}]*white-space:\s*nowrap/.test(css) && /\.ps-btns \.dl-btn\{[^}]*white-space:\s*normal/.test(css), 'los botones de variantes en estancamiento hacen salto de línea en móvil en vez de recortar los lados');
 
 console.log('OK style: contraste, tamaños mínimos, campos 16 px, zoom bloqueado y movimiento reducido');
