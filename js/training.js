@@ -519,7 +519,10 @@ function sessionStats(day){
     rxWeekSets(day.name, e.name).slice(0, 3).forEach((s, i) => { if (pl.targets[i] !== undefined) { planned++; if (s.reps >= pl.targets[i]) met++; } });
   }));
   let next = -1;
-  for (let k = 1; k < DAYS.length; k++) { const i = (currentDay + k) % DAYS.length; if (!isDayComplete(DAYS[i])) { next = i; break; } }
+  if (typeof suggestedDayIdx === 'function') next = suggestedDayIdx();
+  else {
+    for (let k = 1; k < DAYS.length; k++) { const i = (currentDay + k) % DAYS.length; if (!isDayComplete(DAYS[i])) { next = i; break; } }
+  }
   const start = sessionStartGet(), end = sessionEndGet();
   // Series de hoy con el RIR anotado (sin las de tiempo): cuantas más, más fino el ajuste en vivo y la próxima sesión
   const hoyRows = rows.filter(r => String(r['Fecha']).slice(0, 10) === localDateStr() && !isTimedExercise(r['Ejercicio']));
