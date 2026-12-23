@@ -105,8 +105,9 @@ function parseCsv(t) {
 
   // ---------- 4) Markdown para Claude: contexto + datos, y vuelta atrás ----------
   const md = w.exportSerialize(w.exportCollect(O), 'md', true);
-  const order = ['# IronLog · exportación de datos', '## Cómo leer estos datos', '## Rutina actual', '## Resumen semanal', '## Series', '## Peso corporal'].map(h => md.indexOf(h));
+  const order = ['# IronLog · exportación de datos', '## Cómo leer estos datos', '## Rutina actual', '## Resumen semanal', '## Series', '## Peso corporal', '## Contexto para IA'].map(h => md.indexOf(h));
   assert(order.every(i => i >= 0) && order.slice(1).every((x, i) => x > order[i]), 'secciones en orden');
+  assert(/Importar rutina \(JSON\)/.test(md) && /valora si necesitas preguntarle al usuario/.test(md), 'incluye contexto para IA sobre importar rutina');
   assert(/\*\*Perfil:\*\* David/.test(md) && /2026-10-01 a 2026-10-10 \(ambos incluidos\)/.test(md) && /9 registros \(\d+ series de trabajo\) en 6 sesiones/.test(md) && /Altura:\*\* 178 cm/.test(md));
   assert(/calentamiento = 1/.test(md) && /SEGUNDOS/.test(md) && /doble progresión/.test(md) && /reps\^0,10/.test(md), 'explica cómo interpretar los datos');
   assert(/\| Día \| Nombre del día \| Grupo \| Ejercicio \| Series · reps \|/.test(md), 'tabla de la rutina');

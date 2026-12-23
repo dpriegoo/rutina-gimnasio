@@ -336,6 +336,130 @@ function saveDayRename(){
   showToast('Día renombrado ✓');
 }
 
+// ---- Exportar / Importar rutina completa (JSON) ----
+function exportRoutineJson(){
+  if (!ROUTINE) return;
+  const txt = JSON.stringify({ days: ROUTINE.days }, null, 2);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast('Rutina copiada (JSON) ✓')).catch(() => downloadRoutineJson(txt));
+  } else {
+    downloadRoutineJson(txt);
+  }
+}
+
+function downloadRoutineJson(txt){
+  try {
+    const blob = new Blob([txt], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ironlog_rutina.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    showToast('Rutina descargada (.json) ✓');
+  } catch (e) {
+    openRoutineImport(txt);
+  }
+}
+
+function openRoutineImport(prefill){
+  $id('routineImportError').textContent = '';
+  $id('routineImportText').value = typeof prefill === 'string' ? prefill : '';
+  const f = $id('routineImportFile'); if (f) f.value = '';
+  $id('routineImportModal').classList.add('open');
+  setTimeout(() => $id('routineImportText').focus(), 50);
+}
+
+function closeRoutineImport(){ $id('routineImportModal').classList.remove('open'); }
+
+function onRoutineImportFile(input){
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { $id('routineImportText').value = String(reader.result || ''); };
+  reader.readAsText(file, 'utf-8');
+}
+
+function parseAndNormalizeRoutineImport(rawText){
+  let parsed;
+  try { parsed = JSON.parse(String(rawText || '').trim()); } catch (e) { return { error: 'El texto no es un JSON válido.' }; }
+  if (Array.isArray(parsed)) parsed = { days: parsed };
+  if (!parsed || !Array.isArray(parsed.days)) return { error: 'Falta el array "days" en el JSON.' };
+  if (parsed.days.length < 2 || parsed.days.length > 7) return { error: 'La rutina debe tener entre 2 y 7 días.' };
+
+  const validGroups = new Set(ALLOWED_GROUP_LABELS.concat(['Brazos']));
+  const days = [];
+  for (let di = 0; di < parsed.days.length; di++) {
+    const d = parsed.days[di];
+    const dName = cleanText(d && d.name, 60);
+    if (!dName) return { error: 'El día ' + (di + 1) + ' no tiene nombre.' };
+    if (!Array.isArray(d.groups) || !d.groups.length) return { error: '«' + dName + '» no tiene grupos.' };
+    const groups = [];
+    for (let gi = 0; gi < d.groups.length; gi++) {
+      const g = d.groups[gi];
+      const gLabel = cleanText(g && g.label, 30);
+      if (!validGroups.has(gLabel)) return { error: 'Grupo no válido en «' + dName + '»: ' + (gLabel || '(vacío)') };
+      if (!Array.isArray(g.exercises)) return { error: 'El grupo «' + gLabel + '» de «' + dName + '» no tiene lista de ejercicios.' };
+      const exercises = [];
+      for (let ei = 0; ei < g.exercises.length; ei++) {
+        const ex = g.exercises[ei];
+        const eName = cleanText(ex && ex.name, 60);
+        if (!eName) return { error: 'Hay un ejercicio sin nombre en «' + dName + '».' };
+        const timed = !!ex.timed;
+        const icon = (ex.icon && ICONS[ex.icon]) ? ex.icon : (timed ? 'floorMat' : 'dumbbells');
+        let sets = cleanText(ex.sets, 30);
+        if (!sets) {
+          sets = Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2
+            ? ('3 · ' + ex.rango_reps[0] + '-' + ex.rango_reps[1] + (timed ? ' seg' : ''))
+            : (timed ? '3 · 45 seg' : '3 · 8-10');
+        }
+        const obj = {
+          id: ex.id ? String(ex.id) : newExerciseId(),
+          name: eName,
+          sets: sets,
+          icon: icon,
+          primary: cleanText(ex.primary || '', 120),
+          alts: Array.isArray(ex.alts) ? ex.alts.map(a => cleanText(a, 120)).filter(Boolean) : [],
+          howTo: cleanText(ex.howTo || '', 400),
+        };
+        if (timed) obj.timed = true;
+        if (ex.archived) obj.archived = true;
+        if (ex.canonical && ALLOWED_GROUP_LABELS.indexOf(ex.canonical) >= 0) obj.canonical = ex.canonical;
+        if (Array.isArray(ex.aliases)) obj.aliases = ex.aliases.map(a => cleanText(a, 60)).filter(Boolean);
+        if (ex.categoria_fatiga && RX_CATS[ex.categoria_fatiga]) obj.categoria_fatiga = ex.categoria_fatiga;
+        if (Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2 && Number(ex.rango_reps[0]) > 0 && Number(ex.rango_reps[1]) >= Number(ex.rango_reps[0])) {
+          obj.rango_reps = [Math.round(Number(ex.rango_reps[0])), Math.round(Number(ex.rango_reps[1]))];
+        }
+        if (Array.isArray(ex.esquema_rir) && ex.esquema_rir.length === 3) {
+          obj.esquema_rir = ex.esquema_rir.map(x => rxClampInt(x, 0, 5, 0));
+        }
+        if (Array.isArray(ex.descanso_seg) && ex.descanso_seg.length === 2 && Number(ex.descanso_seg[0]) >= 15 && Number(ex.descanso_seg[1]) >= Number(ex.descanso_seg[0])) {
+          obj.descanso_seg = [Math.round(Number(ex.descanso_seg[0])), Math.round(Number(ex.descanso_seg[1]))];
+        }
+        if (Number(ex.paso_kg) > 0) obj.paso_kg = Math.round(Number(ex.paso_kg) * 100) / 100;
+        exercises.push(obj);
+      }
+      groups.push({ label: gLabel, exercises: exercises });
+    }
+    const dayOut = { name: dName, groups: groups };
+    if (Array.isArray(d.aliases)) dayOut.aliases = d.aliases.map(a => cleanText(a, 60)).filter(Boolean);
+    days.push(dayOut);
+  }
+  const out = { days: days };
+  ensureRoutineIds(out);
+  if (!isValidRoutine(out)) return { error: 'La estructura de la rutina no es válida.' };
+  return { routine: out };
+}
+
+function saveRoutineImport(){
+  const err = msg => { $id('routineImportError').textContent = msg; };
+  const res = parseAndNormalizeRoutineImport($id('routineImportText').value);
+  if (res.error) return err(res.error);
+  if (currentDay >= res.routine.days.length) currentDay = 0;
+  closeRoutineImport();
+  commitRoutine(res.routine);
+  showToast('Rutina importada ✓');
+}
+
 // ---- Pantalla "Editar" ----
 let editOrdering = false;
 function toggleEditOrdering(){ editOrdering = !editOrdering; renderEditView(); }
@@ -346,7 +470,11 @@ function renderEditView(){
   el.classList.toggle('ordering', editOrdering);
   const archived = [];
   let html = '<div class="edit-intro">Toca un ejercicio para editarlo, cambiarlo de día o archivarlo. Los cambios se ven al momento en la pestaña Rutina.</div>' +
-    '<div style="padding:0 16px; margin-top:10px;"><button type="button" class="edit-order-btn" aria-pressed="' + editOrdering + '" onclick="toggleEditOrdering()">' + (editOrdering ? 'Listo' : 'Ordenar ejercicios') + '</button></div>';
+    '<div style="padding:0 16px; margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">' +
+      '<button type="button" class="edit-order-btn" aria-pressed="' + editOrdering + '" onclick="toggleEditOrdering()">' + (editOrdering ? 'Listo' : 'Ordenar ejercicios') + '</button>' +
+      '<button type="button" class="edit-order-btn" onclick="exportRoutineJson()">Exportar rutina (JSON)</button>' +
+      '<button type="button" class="edit-order-btn" onclick="openRoutineImport()">Importar rutina (JSON)</button>' +
+    '</div>';
   ROUTINE.days.forEach((day, di) => {
     html += `<div class="edit-day" style="--c:${dayColorVar(di)}">
       <div class="edit-day-head">

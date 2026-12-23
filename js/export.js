@@ -149,6 +149,16 @@ function exportMarkdown(d){
   L.push(d.semanal.length ? exportMdTable(['Semana desde (lunes)', 'Días entrenados', 'Series', 'Volumen (kg)', 'Ejercicios distintos', 'Descarga'], d.semanal.map(w => [w.semana_desde, w.dias_entrenados, w.series, w.volumen_kg, w.ejercicios_distintos, w.descarga ? 'sí' : ''])) : '_Sin series de trabajo en el rango._');
   L.push('', '## Series', '', '```csv', exportCsvRows(EXPORT_COLS, d.series, false), '```');
   if (m.incluye_peso_corporal) L.push('', '## Peso corporal', '', d.peso_corporal.length ? '```csv\n' + exportCsvRows(EXPORT_WEIGHT_COLS, d.peso_corporal, false) + '\n```' : '_Sin registros de peso corporal en el rango._');
+  L.push('', '## Contexto para IA (reestructurar e importar rutina en IronLog)', '',
+    'IronLog dispone en **Editar → Importar rutina (JSON)** de un importador que sustituye la rutina actual (admite entre **2 y 7 días**) sin borrar el historial de series.',
+    '',
+    'Si el usuario te pasa este archivo para adaptar o reestructurar su entrenamiento:',
+    '1. Analiza primero el histórico: frecuencia real semanal, volumen por grupo muscular, ejercicios estancados o con RIR alto/bajo y recuperación entre sesiones (~48 h).',
+    '2. **Antes de generar el JSON definitivo**, valora si necesitas preguntarle al usuario sobre algún día concreto, su disponibilidad semanal real (p. ej. pasar de 5 a 4 días), equipamiento o preferencias. Si hay dudas relevantes, pregúntaselo primero.',
+    '3. Cuando esté listo, entrega un único bloque JSON válido con esta estructura:',
+    '   - Raíz: `{"days": [{"name": "Día 1 · ...", "groups": [{"label": "<Grupo>", "exercises": [{...}]}]}]}`',
+    '   - Grupos válidos (`label`): `Pectoral`, `Deltoides`, `Hombros`, `Tríceps`, `Dorsales`, `Bíceps`, `Core`, `Piernas`, `Brazos` (si usas `Brazos`, añade `"canonical": "Bíceps"` o `"Tríceps"` en cada ejercicio).',
+    '   - Campos de cada ejercicio: `name` (obligatorio; conserva el nombre exacto si ya existe en el historial para mantener sus gráficas), `sets` (`"3 · 8-10"` o `"3 · 45 seg"`), `icon` (`barbellBench`, `inclineDumbbell`, `pecDeck`, `dumbbells`, `reversePecDeck`, `cableHigh`, `cableLow`, `latPulldown`, `seatedRow`, `barbellRow`, `pullover`, `squatRack`, `legPress`, `legExtension`, `legCurl`, `lunge`, `shoulderPress`, `preacherCurl`, `abBench`, `floorMat`), `primary`, `alts` (`[]`), `howTo`; opcionales: `timed` (`true`), `categoria_fatiga` (`"pesado"|"accesorio"|"core"`), `rango_reps` (`[min, max]`), `esquema_rir` (`[r1, r2, r3]`), `descanso_seg` (`[min, max]`), `paso_kg` (p. ej. `5` o `2.5`).');
   return L.join('\n') + '\n';
 }
 

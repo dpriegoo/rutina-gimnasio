@@ -307,7 +307,21 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   assert(/Posterior en máquina/.test(eb.textContent) && /3 · 12–16 · Accesorio/.test(text(eb)), 'el rango de la tabla (12–16) se muestra en Editar aunque la rutina guardada diga 14-16');
   w.openExerciseEditor(0, ROUTINE().days[0].groups[1].exercises.find(e => e.name === 'Posterior en máquina').id); assert.strictEqual(d.getElementById('exEditReps').value, '12-16', 'el editor enseña el rango efectivo'); w.closeExerciseEditor();
   w.toggleEditOrdering(); eb = d.getElementById('editViewBody'); assert(eb.classList.contains('ordering') && /Listo/.test(text(eb.querySelector('.edit-order-btn'))) && eb.querySelector('.edit-order-btn').getAttribute('aria-pressed') === 'true' && eb.querySelector('.edit-arrow svg'), 'modo ordenar');
-  w.toggleEditOrdering(); assert(!d.getElementById('editViewBody').classList.contains('ordering')); w.setView('rutina');
+  w.toggleEditOrdering(); assert(!d.getElementById('editViewBody').classList.contains('ordering'));
+  // importar rutina JSON de 4 días (y validar errores)
+  assert(/Exportar rutina \(JSON\)/.test(text(eb)) && /Importar rutina \(JSON\)/.test(text(eb)), 'botones exportar e importar en Editar');
+  w.openRoutineImport('{mal'); w.saveRoutineImport(); assert(/JSON válido/.test(text(d.getElementById('routineImportError'))), 'rechaza JSON inválido');
+  const r4 = JSON.stringify({ days: [
+    { name: 'Día 1 · Torso A', groups: [{ label: 'Pectoral', exercises: [{ name: 'Press banca plano', paso_kg: 2.5, esquema_rir: [2, 1, 1] }] }] },
+    { name: 'Día 2 · Pierna A', groups: [{ label: 'Piernas', exercises: [{ name: 'Sentadillas' }] }] },
+    { name: 'Día 3 · Torso B', groups: [{ label: 'Dorsales', exercises: [{ name: 'Jalón al pecho agarre neutro', paso_kg: 5 }] }] },
+    { name: 'Día 4 · Pierna B', groups: [{ label: 'Piernas', exercises: [{ name: 'Prensa' }] }] },
+  ] });
+  w.openRoutineImport(r4); w.saveRoutineImport();
+  assert.strictEqual(ROUTINE().days.length, 4, 'permite importar rutina de 4 días');
+  assert.strictEqual(ROUTINE().days[2].groups[0].exercises[0].paso_kg, 5, 'conserva paso_kg importado');
+  assert(!d.getElementById('routineImportModal').classList.contains('open'), 'cierra modal tras importar');
+  w.setView('rutina');
 
   // ---------- 10) Entrenador como pestaña, iconos e inicio ----------
   w.coachOpen(); assert(d.querySelector('#coachChips .coach-chip svg') && !EMOJI.test(d.getElementById('coachChips').textContent), 'chips del entrenador con iconos'); w.coachClose();

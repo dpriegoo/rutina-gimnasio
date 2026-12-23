@@ -37,10 +37,10 @@ function ensureRoutineIds(routine){
 }
 
 function isValidRoutine(r){
-  return !!(r && Array.isArray(r.days) && r.days.length === DEFAULT_DAYS.length &&
-    r.days.every(d => d && typeof d.name === 'string' && Array.isArray(d.groups) &&
-      d.groups.every(g => g && typeof g.label === 'string' && Array.isArray(g.exercises) &&
-        g.exercises.every(ex => ex && typeof ex.name === 'string' && ICONS[ex.icon]))));
+  return !!(r && Array.isArray(r.days) && r.days.length >= 2 && r.days.length <= 7 &&
+    r.days.every(d => d && typeof d.name === 'string' && d.name.trim() && Array.isArray(d.groups) &&
+      d.groups.every(g => g && typeof g.label === 'string' && g.label.trim() && Array.isArray(g.exercises) &&
+        g.exercises.every(ex => ex && typeof ex.name === 'string' && ex.name.trim() && (!ex.icon || ICONS[ex.icon])))));
 }
 
 function rebuildDays(){

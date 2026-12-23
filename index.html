@@ -321,6 +321,26 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="routineImportModal" role="dialog" aria-modal="true" aria-labelledby="routineImportTitle">
+  <div class="modal-card wide">
+    <div class="modal-title" id="routineImportTitle">Importar rutina (JSON)</div>
+    <div class="ed-field">
+      <label for="routineImportText">Pega aquí el JSON generado para tu rutina</label>
+      <textarea id="routineImportText" rows="8" style="font-size:16px;font-family:monospace;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--card-border);background:var(--bg);color:var(--text);" placeholder='{"days":[...]}'></textarea>
+    </div>
+    <div class="ed-field">
+      <label for="routineImportFile">O carga un archivo .json</label>
+      <input id="routineImportFile" type="file" accept=".json,application/json" style="font-size:16px;" onchange="onRoutineImportFile(this)">
+    </div>
+    <div class="edit-hint">Sustituye tu rutina actual (2–7 días) y se sincroniza con tu cuenta. Tus registros históricos se conservan.</div>
+    <div class="ed-error" id="routineImportError"></div>
+    <div class="modal-btn-row">
+      <button type="button" class="modal-btn secondary" onclick="closeRoutineImport()">Cancelar</button>
+      <button type="button" class="modal-btn primary" onclick="saveRoutineImport()">Importar</button>
+    </div>
+  </div>
+</div>
+
 <div class="restcard" id="restCard" role="timer" aria-live="off" hidden onpointerdown="restDragStart(event)">
   <div class="rc-ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="rc-track" cx="30" cy="30" r="26"/><circle class="rc-prog" id="rcProg" cx="30" cy="30" r="26" pathLength="100"/></svg><span id="rcTime">0:00</span></div>
   <div class="rc-text"><div class="rc-title" id="rcTitle">Descanso</div><div class="rc-sub" id="rcSub"></div></div>
@@ -379,7 +399,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite">Guardado ✓</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script>window.IRONLOG_BUILD = '40615df3'; // lo escribe tools/stamp.js</script>
+<script>window.IRONLOG_BUILD = '2c5fe0eb'; // lo escribe tools/stamp.js</script>
 <script src="js/motion.js?v=7298014a"></script>
 <script src="js/config.js?v=4d929179"></script>
 <script src="js/ui-icons.js?v=bcc3f18b"></script>
@@ -389,7 +409,7 @@
 <script src="js/api-supabase.js?v=c031580b"></script>
 <script src="js/api.js?v=684a8597"></script>
 <script src="js/auth.js?v=25c0501e"></script>
-<script src="js/routine.js?v=f17fbe87"></script>
+<script src="js/routine.js?v=7991569a"></script>
 <script src="js/outbox.js?v=dc6cb8f3"></script>
 <script src="js/body-svg.js?v=3fc81c63"></script>
 <script src="js/muscles.js?v=ed9243ba"></script>
@@ -406,7 +426,7 @@
 <script src="js/training.js?v=ade041ea"></script>
 <script src="js/rir.js?v=c5f677b1"></script>
 <script src="js/plan-panel.js?v=7aeab0e3"></script>
-<script src="js/export.js?v=9f62545b"></script>
+<script src="js/export.js?v=9f01d237"></script>
 <script src="js/feel-data.js?v=72b2bdef"></script>
 <script src="js/feel-anim.js?v=d35f9516"></script>
 <script src="js/feel.js?v=e98b2186"></script>
@@ -416,7 +436,7 @@
 <script src="js/coach-tools.js?v=4a18f252"></script>
 <script src="js/coach.js?v=b39c6a09"></script>
 <script src="js/coach-ui.js?v=6eaadc4a"></script>
-<script src="js/editor.js?v=8950581e"></script>
+<script src="js/editor.js?v=e9546e68"></script>
 <script src="js/progress.js?v=e0415c15"></script>
 <script src="js/navigation.js?v=e3b94915"></script>
 <script src="js/main.js?v=c038782c"></script>
