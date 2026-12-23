@@ -365,11 +365,16 @@ function openRoutineImport(prefill){
   $id('routineImportError').textContent = '';
   $id('routineImportText').value = typeof prefill === 'string' ? prefill : '';
   const f = $id('routineImportFile'); if (f) f.value = '';
-  $id('routineImportModal').classList.add('open');
+  $id('routineImportModal').style.display = 'flex';
+  focusOpen('routineImportModal');
   setTimeout(() => $id('routineImportText').focus(), 50);
 }
 
-function closeRoutineImport(){ $id('routineImportModal').classList.remove('open'); }
+function closeRoutineImport(){
+  const was = isShown('routineImportModal');
+  $id('routineImportModal').style.display = 'none';
+  if (was) focusClose();
+}
 
 function onRoutineImportFile(input){
   const file = input && input.files && input.files[0];

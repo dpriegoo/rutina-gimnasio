@@ -317,10 +317,11 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     { name: 'Día 3 · Torso B', groups: [{ label: 'Dorsales', exercises: [{ name: 'Jalón al pecho agarre neutro', paso_kg: 5 }] }] },
     { name: 'Día 4 · Pierna B', groups: [{ label: 'Piernas', exercises: [{ name: 'Prensa' }] }] },
   ] });
-  w.openRoutineImport(r4); w.saveRoutineImport();
+  w.openRoutineImport(r4); assert.strictEqual(d.getElementById('routineImportModal').style.display, 'flex', 'abre modal al pulsar Importar');
+  w.saveRoutineImport();
   assert.strictEqual(ROUTINE().days.length, 4, 'permite importar rutina de 4 días');
   assert.strictEqual(ROUTINE().days[2].groups[0].exercises[0].paso_kg, 5, 'conserva paso_kg importado');
-  assert(!d.getElementById('routineImportModal').classList.contains('open'), 'cierra modal tras importar');
+  assert.strictEqual(d.getElementById('routineImportModal').style.display, 'none', 'cierra modal tras importar');
   w.setView('rutina');
 
   // ---------- 10) Entrenador como pestaña, iconos e inicio ----------
