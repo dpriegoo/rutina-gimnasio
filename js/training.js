@@ -577,8 +577,23 @@ function sessionDoneHtml(day, s){
     }
   }
   return '<div class="sd-grid">' + stats + '</div>' + rirTxt + cmpHtml + (recs ? '<div style="margin-top:14px">' + recs + '</div>' : '') +
+    sessionProteinHtml(day, s) +
     '<div class="sd-li" style="border-top:1px solid var(--card-border);margin-top:6px"><span>' + nextTxt + '</span></div>' +
     '<div class="sd-btns"><button type="button" class="pri" onclick="hideSessionDone(true)">Listo</button><button type="button" onclick="hideSessionDone(false); showWeekSummary()">Ver el resumen de la semana</button></div>';
+}
+
+function sessionProteinHtml(day, s){
+  const bw = typeof getWeightTrend === 'function' ? Number(getWeightTrend().pesoActual) : 0;
+  if (!(bw > 0)) {
+    return '<div class="sd-li">' + uiIcon('target') + '<div><b>Proteína orientativa</b><br><span class="mini-sub">Registra tu peso corporal en Métricas para calcular los gramos diarios.</span></div></div>';
+  }
+  const inDeload = s.inDeload !== undefined ? s.inDeload : (typeof deloadActive === 'function' && deloadActive());
+  const hasLegs = !!(day && (day.groups || []).some(g => g.label === 'Piernas'));
+  const heavy = !inDeload && (hasLegs || (s.sets || 0) >= 16);
+  const dayLo = Math.round(bw * 1.6), dayHi = Math.round(bw * 2.2);
+  const postLo = Math.round(bw * (heavy ? 0.4 : 0.3)), postHi = Math.round(bw * (heavy ? 0.5 : 0.4));
+  const why = inDeload ? 'en descarga mantén el total diario para preservar músculo' : (heavy ? 'sesión exigente / pierna: asegura una toma algo mayor' : 'repartido en 3–4 comidas al día');
+  return '<div class="sd-li">' + uiIcon('target') + '<div><b>Proteína hoy: ' + dayLo + '–' + dayHi + ' g/día</b> <span class="mini-sub">(' + fmtNum(bw, 1) + ' kg)</span><br><span class="mini-sub">En la siguiente comida: ~' + postLo + '–' + postHi + ' g (' + why + ').</span></div></div>';
 }
 
 let _sdPrev = null;
