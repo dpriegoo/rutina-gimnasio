@@ -56,12 +56,12 @@ function dayMuscleZones(day){
 
 // Día sugerido:
 // 1. Si hay un día empezado HOY y sin completar, sigue siendo el sugerido.
-// 2. Si no, entre los días pendientes/empezados esta semana se priorizan los que tienen
-//    todos sus grupos musculares descansados (>= 2 días / ~48 h desde la última vez),
-//    evitando repetir un grupo entrenado ayer u hoy.
-// 3. A igualdad de descanso, se sigue el orden cíclico a partir del último día entrenado
-//    cronológicamente (sin obligar a retomar un día anterior inacabado).
-// 4. Si todos los días están completos esta semana, devuelve -1.
+// 2. Se priorizan los días SIN empezar esta semana sobre los ya empezados en días anteriores.
+// 3. Entre ellos, se priorizan los que tienen todos sus grupos musculares descansados
+//    (>= 2 días / ~48 h desde la última vez), evitando repetir un grupo entrenado ayer u hoy.
+// 4. A igualdad de descanso, se sigue el orden cíclico a partir del último día entrenado
+//    cronológicamente.
+// 5. Si todos los días están completos esta semana, devuelve -1.
 function suggestedDayIdx(){
   if (!DAYS.length) return -1;
   const st = DAYS.map(d => isDayComplete(d) ? 2 : (isDayStarted(d) ? 1 : 0));
@@ -119,15 +119,16 @@ function suggestedDayIdx(){
     candidates.push({
       i: i,
       startedToday: st[i] === 1 && startedToday[i],
+      unstarted: st[i] === 0,
       overlap: overlap,
       minRest: minRest,
-      partial: st[i] === 1,
       dist: dist,
     });
   }
 
   candidates.sort((a, b) => {
     if (a.startedToday !== b.startedToday) return a.startedToday ? -1 : 1;
+    if (a.unstarted !== b.unstarted) return a.unstarted ? -1 : 1;
     if ((a.overlap === 0) !== (b.overlap === 0)) return a.overlap === 0 ? -1 : 1;
     if (a.overlap > 0 && a.overlap !== b.overlap) return a.overlap - b.overlap;
     if (a.overlap > 0 && a.minRest !== b.minRest) return b.minRest - a.minRest;

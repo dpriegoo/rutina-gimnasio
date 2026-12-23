@@ -83,6 +83,10 @@ const { boot } = require('./page-helper');
   w._progressCache = completeDay(0, anteayer).slice(0, 2).concat(completeDay(1, ayer));
   assert.strictEqual(w.suggestedDayIdx(), 2, 'un día anterior inacabado no obliga a retroceder en la secuencia');
 
+  // 12) Lunes Día 4 inacabado, martes Día 3 completo -> miércoles NO vuelve a Día 4; sugiere Día 2 sin empezar (0 solapamiento)
+  w._progressCache = completeDay(3, anteayer).slice(0, 2).concat(completeDay(2, ayer));
+  assert.strictEqual(w.suggestedDayIdx(), 1, 'no debe sugerir un día ya empezado el lunes habiendo días sin empezar');
+
   w.close();
   console.log('OK day-picker: sugerencia de "Toca hoy" por historial reciente y descanso de 48 h');
   process.exit(0);
