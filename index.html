@@ -323,10 +323,10 @@
 
 <div class="modal-backdrop" id="routineImportModal" role="dialog" aria-modal="true" aria-labelledby="routineImportTitle">
   <div class="modal-card wide">
-    <div class="modal-title" id="routineImportTitle">Importar rutina (JSON)</div>
+    <div class="modal-title" id="routineImportTitle">Importar rutina o ajustes (JSON)</div>
     <div class="ed-field">
-      <label for="routineImportText">Pega aquí el JSON generado para tu rutina</label>
-      <textarea id="routineImportText" rows="8" style="font-size:16px;font-family:monospace;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--card-border);background:var(--bg);color:var(--text);" placeholder='{"days":[...]}'></textarea>
+      <label for="routineImportText">Pega aquí el JSON generado (ajustes de carga/series o rutina completa)</label>
+      <textarea id="routineImportText" rows="8" style="font-size:16px;font-family:monospace;width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--card-border);background:var(--bg);color:var(--text);" placeholder='{"overrides":[...]} o {"days":[...]}'></textarea>
     </div>
     <div class="ed-field">
       <label for="routineImportFile">O carga un archivo .json</label>
@@ -399,7 +399,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite">Guardado ✓</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script>window.IRONLOG_BUILD = '48b9548c'; // lo escribe tools/stamp.js</script>
+<script>window.IRONLOG_BUILD = 'a4ca37b5'; // lo escribe tools/stamp.js</script>
 <script src="js/motion.js?v=7298014a"></script>
 <script src="js/config.js?v=4d929179"></script>
 <script src="js/ui-icons.js?v=bcc3f18b"></script>
@@ -418,7 +418,7 @@
 <script src="js/history.js?v=4c11d7b3"></script>
 <script src="js/metrics.js?v=e8419ed3"></script>
 <script src="js/summary.js?v=d9e3a5f1"></script>
-<script src="js/prescription.js?v=75284f75"></script>
+<script src="js/prescription.js?v=94987ca6"></script>
 <script src="js/deload.js?v=bd10e3ed"></script>
 <script src="js/hypertrophy.js?v=255e0c2c"></script>
 <script src="js/checkin.js?v=4398e89b"></script>
@@ -426,7 +426,7 @@
 <script src="js/training.js?v=ade041ea"></script>
 <script src="js/rir.js?v=c5f677b1"></script>
 <script src="js/plan-panel.js?v=7aeab0e3"></script>
-<script src="js/export.js?v=9f01d237"></script>
+<script src="js/export.js?v=11a08cac"></script>
 <script src="js/feel-data.js?v=72b2bdef"></script>
 <script src="js/feel-anim.js?v=d35f9516"></script>
 <script src="js/feel.js?v=e98b2186"></script>
@@ -436,7 +436,7 @@
 <script src="js/coach-tools.js?v=4a18f252"></script>
 <script src="js/coach.js?v=b39c6a09"></script>
 <script src="js/coach-ui.js?v=6eaadc4a"></script>
-<script src="js/editor.js?v=487e85ec"></script>
+<script src="js/editor.js?v=2c95e418"></script>
 <script src="js/progress.js?v=e0415c15"></script>
 <script src="js/navigation.js?v=e3b94915"></script>
 <script src="js/main.js?v=c038782c"></script>

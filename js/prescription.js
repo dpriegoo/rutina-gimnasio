@@ -226,6 +226,10 @@ function rxLoadFor(L, capNow, capWanted, step){
   return Math.max(step, Math.floor(raw / step) * step);
 }
 
+function rxAiOverridesKey(){ return 'rxAiOverrides_' + getProfile(); }
+function rxLoadAiOverrides(){ try { const o = JSON.parse(localStorage.getItem(rxAiOverridesKey()) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+function rxSaveAiOverrides(map){ try { localStorage.setItem(rxAiOverridesKey(), JSON.stringify(map || {})); } catch (e) {} }
+
 // ---------- Plan de hoy ----------
 // Devuelve { peso, sets: [{ n, reps, rir }], motivo, descanso, spec, primera, cambioCarga }
 function rxPlanNormal(ex, variante){
@@ -235,6 +239,29 @@ function rxPlanNormal(ex, variante){
     peso: peso, sets: reps.map((r, i) => ({ n: i + 1, reps: r, rir: spec.rir[i] })), motivo: motivo, descanso: rxRestSeconds(spec), spec: spec, primera: false, cambioCarga: 0, microAsk: microAsk,
   }, extra || {});
   const sessions = rxSessions(ex.name, variante || '');
+  const ovKey = ex.name + '|' + (variante || '');
+  const allOv = rxLoadAiOverrides();
+  const ov = allOv[ovKey];
+  if (ov) {
+    const lastOvFecha = sessions.length ? sessions[sessions.length - 1].fecha : '';
+    if (lastOvFecha && ov.creado && lastOvFecha >= ov.creado) {
+      delete allOv[ovKey];
+      rxSaveAiOverrides(allOv);
+    } else if (!spec.timed && Number(ov.peso) > 0) {
+      const prevL = sessions.length ? rxModalLoad(sessions[sessions.length - 1].sets) : 0;
+      const ovPeso = Math.round(Number(ov.peso) * 100) / 100;
+      const ovReps = Array.isArray(ov.reps) && ov.reps.length === 3 ? ov.reps.map(r => Math.max(lo, Math.min(hi, Math.round(Number(r) || lo)))) : [lo, lo, lo];
+      const ovRir = Array.isArray(ov.rir) && ov.rir.length === 3 ? ov.rir.map((r, i) => rxClampInt(r, 0, 5, spec.rir[i])) : spec.rir;
+      return {
+        peso: ovPeso,
+        sets: ovReps.map((r, i) => ({ n: i + 1, reps: r, rir: ovRir[i] })),
+        motivo: ov.motivo || 'Ajuste recomendado según tu historial.',
+        descanso: rxRestSeconds(spec), spec: spec, primera: false,
+        cambioCarga: prevL > 0 ? Math.round((ovPeso - prevL) * 100) / 100 : 0,
+        microAsk: false, aiOverride: true,
+      };
+    }
+  }
   if (!sessions.length) {
     return mk(null, [lo, lo, lo], spec.timed ? 'Primera vez: empieza cómodo y apunta el tiempo.' : 'Primera vez con esta máquina: elige una carga con la que llegues a ' + lo + ' repeticiones dejando ' + spec.rir[0] + ' en reserva.', { primera: true });
   }

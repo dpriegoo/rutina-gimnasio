@@ -312,7 +312,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   assert(/Exportar rutina \(JSON\)/.test(text(eb)) && /Importar rutina \(JSON\)/.test(text(eb)), 'botones exportar e importar en Editar');
   w.openRoutineImport('{mal'); w.saveRoutineImport(); assert(/JSON válido/.test(text(d.getElementById('routineImportError'))), 'rechaza JSON inválido');
   const r4 = JSON.stringify({ days: [
-    { name: 'Día 1 · Torso A', groups: [{ label: 'Pectoral', exercises: [{ name: 'Press banca plano', paso_kg: 2.5, esquema_rir: [2, 1, 1] }] }] },
+    { name: 'Día 1 · Torso A', groups: [{ label: 'Pectoral', exercises: [{ name: 'Press banca plano', sets: '3 · 6-8', paso_kg: 2.5, esquema_rir: [2, 1, 1] }] }] },
     { name: 'Día 2 · Pierna A', groups: [{ label: 'Piernas', exercises: [{ name: 'Sentadillas' }] }] },
     { name: 'Día 3 · Torso B', groups: [{ label: 'Dorsales', exercises: [{ name: 'Jalón al pecho agarre neutro', paso_kg: 5 }] }] },
     { name: 'Día 4 · Pierna B', groups: [{ label: 'Piernas', exercises: [{ name: 'Prensa' }] }] },
@@ -322,6 +322,14 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   assert.strictEqual(ROUTINE().days.length, 4, 'permite importar rutina de 4 días');
   assert.strictEqual(ROUTINE().days[2].groups[0].exercises[0].paso_kg, 5, 'conserva paso_kg importado');
   assert.strictEqual(d.getElementById('routineImportModal').style.display, 'none', 'cierra modal tras importar');
+  // importar ajustes de carga/series (overrides) sin cambiar los ejercicios
+  w.openRoutineImport(JSON.stringify({ overrides: [{ ejercicio: 'Press banca plano', peso: 42.5, reps: [6, 6, 6], rir: [2, 1, 1], paso_kg: 2.5, motivo: 'Subida sugerida por IA' }] }));
+  w.saveRoutineImport();
+  const ovPlan = J(w.rxPlan(ROUTINE().days[0].groups[0].exercises[0], ''));
+  assert.strictEqual(ovPlan.peso, 42.5, 'rxPlan aplica el peso del ajuste importado');
+  assert.deepStrictEqual(ovPlan.sets.map(x => x.reps), [6, 6, 6], 'rxPlan aplica las reps del ajuste');
+  assert(/Subida sugerida por IA/.test(ovPlan.motivo), 'muestra el motivo del ajuste');
+  w.localStorage.removeItem('rxAiOverrides_David');
   w.setView('rutina');
 
   // ---------- 10) Entrenador como pestaña, iconos e inicio ----------

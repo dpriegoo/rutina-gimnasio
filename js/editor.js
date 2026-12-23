@@ -388,81 +388,142 @@ function parseAndNormalizeRoutineImport(rawText){
   let parsed;
   try { parsed = JSON.parse(String(rawText || '').trim()); } catch (e) { return { error: 'El texto no es un JSON válido.' }; }
   if (Array.isArray(parsed)) parsed = { days: parsed };
-  if (!parsed || !Array.isArray(parsed.days)) return { error: 'Falta el array "days" en el JSON.' };
-  if (parsed.days.length < 2 || parsed.days.length > 7) return { error: 'La rutina debe tener entre 2 y 7 días.' };
+  const hasDays = !!(parsed && Array.isArray(parsed.days));
+  const rawOverrides = parsed && (Array.isArray(parsed.overrides) ? parsed.overrides : (Array.isArray(parsed.ajustes) ? parsed.ajustes : null));
+  if (!parsed || (!hasDays && !rawOverrides)) return { error: 'El JSON debe incluir "overrides" (ajustes) o "days" (rutina).' };
 
-  const validGroups = new Set(ALLOWED_GROUP_LABELS.concat(['Brazos']));
-  const days = [];
-  for (let di = 0; di < parsed.days.length; di++) {
-    const d = parsed.days[di];
-    const dName = cleanText(d && d.name, 60);
-    if (!dName) return { error: 'El día ' + (di + 1) + ' no tiene nombre.' };
-    if (!Array.isArray(d.groups) || !d.groups.length) return { error: '«' + dName + '» no tiene grupos.' };
-    const groups = [];
-    for (let gi = 0; gi < d.groups.length; gi++) {
-      const g = d.groups[gi];
-      const gLabel = cleanText(g && g.label, 30);
-      if (!validGroups.has(gLabel)) return { error: 'Grupo no válido en «' + dName + '»: ' + (gLabel || '(vacío)') };
-      if (!Array.isArray(g.exercises)) return { error: 'El grupo «' + gLabel + '» de «' + dName + '» no tiene lista de ejercicios.' };
-      const exercises = [];
-      for (let ei = 0; ei < g.exercises.length; ei++) {
-        const ex = g.exercises[ei];
-        const eName = cleanText(ex && ex.name, 60);
-        if (!eName) return { error: 'Hay un ejercicio sin nombre en «' + dName + '».' };
-        const timed = !!ex.timed;
-        const icon = (ex.icon && ICONS[ex.icon]) ? ex.icon : (timed ? 'floorMat' : 'dumbbells');
-        let sets = cleanText(ex.sets, 30);
-        if (!sets) {
-          sets = Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2
-            ? ('3 · ' + ex.rango_reps[0] + '-' + ex.rango_reps[1] + (timed ? ' seg' : ''))
-            : (timed ? '3 · 45 seg' : '3 · 8-10');
+  let outRoutine = null;
+  if (hasDays) {
+    if (parsed.days.length < 2 || parsed.days.length > 7) return { error: 'La rutina debe tener entre 2 y 7 días.' };
+    const validGroups = new Set(ALLOWED_GROUP_LABELS.concat(['Brazos']));
+    const days = [];
+    for (let di = 0; di < parsed.days.length; di++) {
+      const d = parsed.days[di];
+      const dName = cleanText(d && d.name, 60);
+      if (!dName) return { error: 'El día ' + (di + 1) + ' no tiene nombre.' };
+      if (!Array.isArray(d.groups) || !d.groups.length) return { error: '«' + dName + '» no tiene grupos.' };
+      const groups = [];
+      for (let gi = 0; gi < d.groups.length; gi++) {
+        const g = d.groups[gi];
+        const gLabel = cleanText(g && g.label, 30);
+        if (!validGroups.has(gLabel)) return { error: 'Grupo no válido en «' + dName + '»: ' + (gLabel || '(vacío)') };
+        if (!Array.isArray(g.exercises)) return { error: 'El grupo «' + gLabel + '» de «' + dName + '» no tiene lista de ejercicios.' };
+        const exercises = [];
+        for (let ei = 0; ei < g.exercises.length; ei++) {
+          const ex = g.exercises[ei];
+          const eName = cleanText(ex && ex.name, 60);
+          if (!eName) return { error: 'Hay un ejercicio sin nombre en «' + dName + '».' };
+          const timed = !!ex.timed;
+          const icon = (ex.icon && ICONS[ex.icon]) ? ex.icon : (timed ? 'floorMat' : 'dumbbells');
+          let sets = cleanText(ex.sets, 30);
+          if (!sets) {
+            sets = Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2
+              ? ('3 · ' + ex.rango_reps[0] + '-' + ex.rango_reps[1] + (timed ? ' seg' : ''))
+              : (timed ? '3 · 45 seg' : '3 · 8-10');
+          }
+          const obj = {
+            id: ex.id ? String(ex.id) : newExerciseId(),
+            name: eName,
+            sets: sets,
+            icon: icon,
+            primary: cleanText(ex.primary || '', 120),
+            alts: Array.isArray(ex.alts) ? ex.alts.map(a => cleanText(a, 120)).filter(Boolean) : [],
+            howTo: cleanText(ex.howTo || '', 400),
+          };
+          if (timed) obj.timed = true;
+          if (ex.archived) obj.archived = true;
+          if (ex.canonical && ALLOWED_GROUP_LABELS.indexOf(ex.canonical) >= 0) obj.canonical = ex.canonical;
+          if (Array.isArray(ex.aliases)) obj.aliases = ex.aliases.map(a => cleanText(a, 60)).filter(Boolean);
+          if (ex.categoria_fatiga && RX_CATS[ex.categoria_fatiga]) obj.categoria_fatiga = ex.categoria_fatiga;
+          if (Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2 && Number(ex.rango_reps[0]) > 0 && Number(ex.rango_reps[1]) >= Number(ex.rango_reps[0])) {
+            obj.rango_reps = [Math.round(Number(ex.rango_reps[0])), Math.round(Number(ex.rango_reps[1]))];
+          }
+          if (Array.isArray(ex.esquema_rir) && ex.esquema_rir.length === 3) {
+            obj.esquema_rir = ex.esquema_rir.map(x => rxClampInt(x, 0, 5, 0));
+          }
+          if (Array.isArray(ex.descanso_seg) && ex.descanso_seg.length === 2 && Number(ex.descanso_seg[0]) >= 15 && Number(ex.descanso_seg[1]) >= Number(ex.descanso_seg[0])) {
+            obj.descanso_seg = [Math.round(Number(ex.descanso_seg[0])), Math.round(Number(ex.descanso_seg[1]))];
+          }
+          if (Number(ex.paso_kg) > 0) obj.paso_kg = Math.round(Number(ex.paso_kg) * 100) / 100;
+          exercises.push(obj);
         }
-        const obj = {
-          id: ex.id ? String(ex.id) : newExerciseId(),
-          name: eName,
-          sets: sets,
-          icon: icon,
-          primary: cleanText(ex.primary || '', 120),
-          alts: Array.isArray(ex.alts) ? ex.alts.map(a => cleanText(a, 120)).filter(Boolean) : [],
-          howTo: cleanText(ex.howTo || '', 400),
-        };
-        if (timed) obj.timed = true;
-        if (ex.archived) obj.archived = true;
-        if (ex.canonical && ALLOWED_GROUP_LABELS.indexOf(ex.canonical) >= 0) obj.canonical = ex.canonical;
-        if (Array.isArray(ex.aliases)) obj.aliases = ex.aliases.map(a => cleanText(a, 60)).filter(Boolean);
-        if (ex.categoria_fatiga && RX_CATS[ex.categoria_fatiga]) obj.categoria_fatiga = ex.categoria_fatiga;
-        if (Array.isArray(ex.rango_reps) && ex.rango_reps.length === 2 && Number(ex.rango_reps[0]) > 0 && Number(ex.rango_reps[1]) >= Number(ex.rango_reps[0])) {
-          obj.rango_reps = [Math.round(Number(ex.rango_reps[0])), Math.round(Number(ex.rango_reps[1]))];
-        }
-        if (Array.isArray(ex.esquema_rir) && ex.esquema_rir.length === 3) {
-          obj.esquema_rir = ex.esquema_rir.map(x => rxClampInt(x, 0, 5, 0));
-        }
-        if (Array.isArray(ex.descanso_seg) && ex.descanso_seg.length === 2 && Number(ex.descanso_seg[0]) >= 15 && Number(ex.descanso_seg[1]) >= Number(ex.descanso_seg[0])) {
-          obj.descanso_seg = [Math.round(Number(ex.descanso_seg[0])), Math.round(Number(ex.descanso_seg[1]))];
-        }
-        if (Number(ex.paso_kg) > 0) obj.paso_kg = Math.round(Number(ex.paso_kg) * 100) / 100;
-        exercises.push(obj);
+        groups.push({ label: gLabel, exercises: exercises });
       }
-      groups.push({ label: gLabel, exercises: exercises });
+      const dayOut = { name: dName, groups: groups };
+      if (Array.isArray(d.aliases)) dayOut.aliases = d.aliases.map(a => cleanText(a, 60)).filter(Boolean);
+      days.push(dayOut);
     }
-    const dayOut = { name: dName, groups: groups };
-    if (Array.isArray(d.aliases)) dayOut.aliases = d.aliases.map(a => cleanText(a, 60)).filter(Boolean);
-    days.push(dayOut);
+    const out = { days: days };
+    ensureRoutineIds(out);
+    if (!isValidRoutine(out)) return { error: 'La estructura de la rutina no es válida.' };
+    outRoutine = out;
   }
-  const out = { days: days };
-  ensureRoutineIds(out);
-  if (!isValidRoutine(out)) return { error: 'La estructura de la rutina no es válida.' };
-  return { routine: out };
+
+  let overrides = null;
+  if (rawOverrides) {
+    if (!rawOverrides.length) return { error: 'La lista "overrides" está vacía.' };
+    overrides = [];
+    for (let i = 0; i < rawOverrides.length; i++) {
+      const o = rawOverrides[i];
+      const name = cleanText(o && (o.ejercicio || o.name), 60);
+      if (!name) return { error: 'Falta el nombre de ejercicio en el ajuste ' + (i + 1) + '.' };
+      const item = {
+        ejercicio: name,
+        variante: cleanText(o.variante || '', 80),
+        motivo: cleanText(o.motivo || '', 240),
+      };
+      if (Number(o.peso) > 0) item.peso = Math.round(Number(o.peso) * 100) / 100;
+      if (Array.isArray(o.reps) && o.reps.length === 3) item.reps = o.reps.map(x => Math.max(1, Math.round(Number(x) || 1)));
+      if (Array.isArray(o.rir) && o.rir.length === 3) item.rir = o.rir.map(x => rxClampInt(x, 0, 5, 0));
+      if (Number(o.paso_kg) > 0) item.paso_kg = Math.round(Number(o.paso_kg) * 100) / 100;
+      if (Array.isArray(o.rango_reps) && o.rango_reps.length === 2 && Number(o.rango_reps[0]) > 0 && Number(o.rango_reps[1]) >= Number(o.rango_reps[0])) {
+        item.rango_reps = [Math.round(Number(o.rango_reps[0])), Math.round(Number(o.rango_reps[1]))];
+      }
+      if (Array.isArray(o.esquema_rir) && o.esquema_rir.length === 3) item.esquema_rir = o.esquema_rir.map(x => rxClampInt(x, 0, 5, 0));
+      overrides.push(item);
+    }
+  }
+  return { routine: outRoutine, overrides: overrides };
 }
 
 function saveRoutineImport(){
   const err = msg => { $id('routineImportError').textContent = msg; };
   const res = parseAndNormalizeRoutineImport($id('routineImportText').value);
   if (res.error) return err(res.error);
-  if (currentDay >= res.routine.days.length) currentDay = 0;
+
+  let targetRoutine = res.routine ? res.routine : (ROUTINE ? cloneJson(ROUTINE) : null);
+  let routineChanged = !!res.routine;
+
+  if (res.overrides && typeof rxSaveAiOverrides === 'function') {
+    const map = typeof rxLoadAiOverrides === 'function' ? rxLoadAiOverrides() : {};
+    const hoy = localDateStr();
+    res.overrides.forEach(o => {
+      if (o.peso > 0) {
+        map[o.ejercicio + '|' + o.variante] = {
+          peso: o.peso, reps: o.reps, rir: o.rir, motivo: o.motivo, creado: hoy,
+        };
+      }
+      if (targetRoutine && (o.paso_kg || o.rango_reps || o.esquema_rir)) {
+        targetRoutine.days.forEach(d => d.groups.forEach(g => g.exercises.forEach(ex => {
+          if (ex.name !== o.ejercicio) return;
+          if (o.paso_kg) ex.paso_kg = o.paso_kg;
+          if (o.rango_reps) ex.rango_reps = o.rango_reps;
+          if (o.esquema_rir) ex.esquema_rir = o.esquema_rir;
+          routineChanged = true;
+        })));
+      }
+    });
+    rxSaveAiOverrides(map);
+  }
+
   closeRoutineImport();
-  commitRoutine(res.routine);
-  showToast('Rutina importada ✓');
+  if (routineChanged && targetRoutine) {
+    if (currentDay >= targetRoutine.days.length) currentDay = 0;
+    commitRoutine(targetRoutine);
+  } else {
+    refreshRoutineViews();
+  }
+  showToast(res.routine ? 'Rutina importada ✓' : 'Ajustes de carga importados ✓');
 }
 
 // ---- Pantalla "Editar" ----
