@@ -87,6 +87,31 @@ const { boot } = require('./page-helper');
   w._progressCache = completeDay(3, anteayer).slice(0, 2).concat(completeDay(2, ayer));
   assert.strictEqual(w.suggestedDayIdx(), 1, 'no debe sugerir un día ya empezado el lunes habiendo días sin empezar');
 
+  // 13) Selector dinámico de sesiones semanales (1 a 5)
+  w._progressCache = [];
+  const sel = d.getElementById('dpWeekCount');
+  assert(sel && sel.options.length === 5 && sel.value === '5', 'selector de 1 a 5 sesiones presente');
+
+  w.setWeekSessionCount(4);
+  assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 4, 'con 4 sesiones muestra 4 fichas (Torso/Pierna x2)');
+  assert(/Torso A/.test(w.eval('DAYS')[0].name) && /Piernas/.test(w.eval('DAYS')[1].name), '4 días usa Torso / Pierna');
+  assert.notStrictEqual(d.getElementById('dpPlanNote').style.display, 'none', 'muestra nota explicativa del reparto');
+
+  w.setWeekSessionCount(3);
+  assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 3, 'con 3 sesiones muestra 3 fichas');
+
+  w.setWeekSessionCount(2);
+  assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 2, 'con 2 sesiones muestra 2 fichas (Cuerpo completo A/B)');
+
+  w.setWeekSessionCount(1);
+  assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 1, 'con 1 sesión muestra 1 ficha (Cuerpo completo)');
+  const d1Groups = w.eval('DAYS')[0].groups.map(g => g.label);
+  assert(d1Groups.includes('Piernas') && d1Groups.includes('Pectoral') && d1Groups.includes('Dorsales'), '1 sesión cubre los grandes grupos');
+
+  w.setWeekSessionCount(5);
+  assert.strictEqual(d.querySelectorAll('#dpGrid .dp-tile').length, 5, 'volver a 5 restaura la rutina completa');
+  assert.strictEqual(d.getElementById('dpPlanNote').style.display, 'none', 'con 5 días oculta la nota de adaptación');
+
   w.close();
   console.log('OK day-picker: sugerencia de "Toca hoy" por historial reciente y descanso de 48 h');
   process.exit(0);

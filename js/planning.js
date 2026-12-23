@@ -438,3 +438,115 @@ function pendingFromPartialDays(){
   });
   return pending;
 }
+
+// ---- Adaptación dinámica de la semana (1 a 5 sesiones) ----
+function weekSessionKey(profile){
+  return 'weekSessionCount_' + (profile || '') + '_' + localDateStr(getWeekStart());
+}
+
+function getWeekSessionCount(){
+  const max = (typeof ROUTINE !== 'undefined' && ROUTINE && Array.isArray(ROUTINE.days)) ? ROUTINE.days.length : DEFAULT_DAYS.length;
+  const profile = typeof getProfile === 'function' ? getProfile() : '';
+  if (!profile) return max;
+  try {
+    const raw = Number(localStorage.getItem(weekSessionKey(profile)));
+    if (raw >= 1 && raw <= max) return Math.round(raw);
+  } catch (e) {}
+  return max;
+}
+
+function setWeekSessionCount(n){
+  const max = (typeof ROUTINE !== 'undefined' && ROUTINE && Array.isArray(ROUTINE.days)) ? ROUTINE.days.length : DEFAULT_DAYS.length;
+  const val = Math.max(1, Math.min(max, Math.round(Number(n) || max)));
+  const profile = typeof getProfile === 'function' ? getProfile() : '';
+  if (profile) {
+    try {
+      if (val === max) localStorage.removeItem(weekSessionKey(profile));
+      else localStorage.setItem(weekSessionKey(profile), String(val));
+    } catch (e) {}
+  }
+  if (typeof rebuildDays === 'function') rebuildDays();
+  if (typeof currentDay !== 'undefined' && currentDay >= DAYS.length) currentDay = 0;
+  if (typeof refreshRoutineViews === 'function') refreshRoutineViews();
+}
+
+function weekSessionNote(n, max){
+  if (n >= max) return '';
+  const notes = {
+    1: '1 sesión · Cuerpo completo: prioriza básicos multiarticulares para estimular todo el cuerpo en un día.',
+    2: '2 sesiones · Cuerpo completo A/B: toca cada grupo muscular 2 veces esta semana con ~48–72 h de descanso.',
+    3: '3 sesiones · Torso / Piernas / Cuerpo completo: mantiene frecuencia 2× semanal en todos los grupos.',
+    4: '4 sesiones · Torso / Piernas × 2: reparte el volumen con frecuencia 2× y ≥ 48 h de recuperación por grupo.',
+  };
+  return notes[n] || ('Semana adaptada a ' + n + ' sesiones.');
+}
+
+function buildAdaptiveWeekDays(activeDays, count){
+  if (!Array.isArray(activeDays) || !activeDays.length || count >= activeDays.length) return activeDays;
+  const pool = [];
+  const seenEx = new Set();
+  activeDays.forEach(day => {
+    (day.groups || []).forEach(g => {
+      (g.exercises || []).forEach(ex => {
+        if (seenEx.has(ex.name)) return;
+        seenEx.add(ex.name);
+        const label = ex.canonical
+          || (typeof EXERCISE_GROUP_OVERRIDES !== 'undefined' && EXERCISE_GROUP_OVERRIDES[ex.name])
+          || (g.label === 'Brazos' ? null : g.label);
+        const zone = label ? zoneKeyForLabel(label) : null;
+        const cat = ex.categoria_fatiga || (typeof rxInferCat === 'function' ? rxInferCat(ex) : 'accesorio');
+        pool.push({ ex: ex, zone: zone, isHeavy: cat === 'pesado' });
+      });
+    });
+  });
+
+  const usedGlobal = new Set();
+  const pick = (zone, n, usedInDay, preferHeavy) => {
+    const candidates = pool.filter(p => p.zone === zone && !usedInDay.has(p.ex.name));
+    const ordered = candidates.slice().sort((a, b) => {
+      const ua = usedGlobal.has(a.ex.name) ? 1 : 0, ub = usedGlobal.has(b.ex.name) ? 1 : 0;
+      if (ua !== ub) return ua - ub;
+      if (preferHeavy && a.isHeavy !== b.isHeavy) return a.isHeavy ? -1 : 1;
+      return 0;
+    });
+    const out = [];
+    for (let i = 0; i < ordered.length && out.length < n; i++) {
+      usedInDay.add(ordered[i].ex.name);
+      usedGlobal.add(ordered[i].ex.name);
+      out.push(ordered[i].ex);
+    }
+    return out;
+  };
+
+  const TEMPLATES = {
+    1: [
+      { name: 'Día 1 · Cuerpo completo', slots: [{ z: 'piernas', l: 'Piernas', n: 2 }, { z: 'pectoral', l: 'Pectoral', n: 1 }, { z: 'dorsales', l: 'Dorsales', n: 2 }, { z: 'hombros', l: 'Hombros', n: 1 }, { z: 'core', l: 'Core', n: 1 }] },
+    ],
+    2: [
+      { name: 'Día 1 · Cuerpo completo A', slots: [{ z: 'piernas', l: 'Piernas', n: 2 }, { z: 'pectoral', l: 'Pectoral', n: 1 }, { z: 'dorsales', l: 'Dorsales', n: 1 }, { z: 'hombros', l: 'Hombros', n: 1 }, { z: 'triceps', l: 'Tríceps', n: 1 }, { z: 'core', l: 'Core', n: 1 }] },
+      { name: 'Día 2 · Cuerpo completo B', slots: [{ z: 'piernas', l: 'Piernas', n: 2 }, { z: 'pectoral', l: 'Pectoral', n: 1 }, { z: 'dorsales', l: 'Dorsales', n: 1 }, { z: 'hombros', l: 'Hombros', n: 1 }, { z: 'biceps', l: 'Bíceps', n: 1 }, { z: 'core', l: 'Core', n: 1 }] },
+    ],
+    3: [
+      { name: 'Día 1 · Torso', slots: [{ z: 'pectoral', l: 'Pectoral', n: 2 }, { z: 'dorsales', l: 'Dorsales', n: 2 }, { z: 'hombros', l: 'Hombros', n: 1 }, { z: 'biceps', l: 'Bíceps', n: 1 }, { z: 'triceps', l: 'Tríceps', n: 1 }] },
+      { name: 'Día 2 · Piernas y core', slots: [{ z: 'piernas', l: 'Piernas', n: 4 }, { z: 'core', l: 'Core', n: 2 }] },
+      { name: 'Día 3 · Cuerpo completo', slots: [{ z: 'piernas', l: 'Piernas', n: 2 }, { z: 'pectoral', l: 'Pectoral', n: 2 }, { z: 'dorsales', l: 'Dorsales', n: 2 }, { z: 'hombros', l: 'Hombros', n: 1 }, { z: 'core', l: 'Core', n: 1 }] },
+    ],
+    4: [
+      { name: 'Día 1 · Torso A', slots: [{ z: 'pectoral', l: 'Pectoral', n: 2 }, { z: 'dorsales', l: 'Dorsales', n: 2 }, { z: 'hombros', l: 'Deltoides', n: 1 }, { z: 'triceps', l: 'Tríceps', n: 1 }] },
+      { name: 'Día 2 · Piernas y core A', slots: [{ z: 'piernas', l: 'Piernas', n: 4 }, { z: 'core', l: 'Core', n: 1 }] },
+      { name: 'Día 3 · Torso B', slots: [{ z: 'pectoral', l: 'Pectoral', n: 2 }, { z: 'dorsales', l: 'Dorsales', n: 2 }, { z: 'hombros', l: 'Hombros', n: 2 }, { z: 'biceps', l: 'Bíceps', n: 2 }] },
+      { name: 'Día 4 · Piernas y core B', slots: [{ z: 'piernas', l: 'Piernas', n: 3 }, { z: 'biceps', l: 'Bíceps', n: 1 }, { z: 'triceps', l: 'Tríceps', n: 1 }, { z: 'core', l: 'Core', n: 2 }] },
+    ],
+  };
+
+  const tpl = TEMPLATES[count];
+  if (!tpl) return activeDays.slice(0, count);
+
+  const preferHeavy = count <= 2;
+  return tpl.map((d, idx) => {
+    const usedInDay = new Set();
+    const groups = d.slots.map(s => ({ label: s.l, exercises: pick(s.z, s.n, usedInDay, preferHeavy) }))
+      .filter(g => g.exercises.length > 0);
+    return groups.length ? { name: d.name, groups: groups } : activeDays[idx % activeDays.length];
+  });
+}

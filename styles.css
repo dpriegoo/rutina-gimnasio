@@ -1811,6 +1811,10 @@
   .dl-more .dl-text{margin-top:0;}
   .checkin-card.ck-line{display:flex; align-items:center; gap:4px; padding:4px 14px;}
   .ck-line .grow{flex:1;}
+  .dp-plan-row{margin:10px 16px 0; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 12px; border-radius:16px; background:var(--card); border:1px solid var(--card-border);}
+  .dp-plan-row label{font-size:13px; font-weight:600; color:var(--muted);}
+  .dp-plan-row select{flex:1; min-width:0; min-height:var(--tap); font-size:16px; font-family:inherit; font-weight:600; color:var(--text); background:transparent; border:0; text-align:right; outline:none; -webkit-appearance:none; appearance:none; padding-right:4px;}
+  .dp-plan-note{margin:6px 18px 0; font-size:12px; color:var(--muted); line-height:1.4;}
   @media (max-width:359px){
     /* en pantallas muy estrechas la etiqueta cede su sitio a las casillas (el grupo conserva su nombre accesible) */
     .rc-rir-lbl{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}

@@ -173,6 +173,24 @@ function renderDayPicker(){
   if (!grid) return;
   if (typeof renderDeloadCard === 'function') renderDeloadCard();
   if (typeof renderCheckinCard === 'function') renderCheckinCard();
+  const sel = document.getElementById('dpWeekCount');
+  const noteEl = document.getElementById('dpPlanNote');
+  if (sel && typeof getWeekSessionCount === 'function') {
+    const max = (typeof ROUTINE !== 'undefined' && ROUTINE && Array.isArray(ROUTINE.days)) ? ROUTINE.days.length : 5;
+    Array.prototype.forEach.call(sel.options, opt => {
+      const v = Number(opt.value);
+      opt.hidden = v > max;
+      opt.disabled = v > max;
+      if (v === max) opt.textContent = max + (max === 1 ? ' día' : ' días') + ' · Rutina completa';
+    });
+    const cur = getWeekSessionCount();
+    sel.value = String(cur);
+    if (noteEl && typeof weekSessionNote === 'function') {
+      const msg = weekSessionNote(cur, max);
+      noteEl.textContent = msg;
+      noteEl.style.display = msg ? '' : 'none';
+    }
+  }
   const sug = suggestedDayIdx();
   const sig = DAYS.map(d => d.name).join('|');
 

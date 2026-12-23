@@ -44,12 +44,16 @@ function isValidRoutine(r){
 }
 
 function rebuildDays(){
-  DAYS = ROUTINE.days.map(day => ({
+  const active = ROUTINE.days.map(day => ({
     name: day.name,
     groups: day.groups
       .map(g => ({ label: g.label, exercises: g.exercises.filter(ex => !ex.archived) }))
       .filter(g => g.exercises.length > 0),
   }));
+  const count = (typeof getWeekSessionCount === 'function') ? getWeekSessionCount() : active.length;
+  DAYS = (count < active.length && typeof buildAdaptiveWeekDays === 'function')
+    ? buildAdaptiveWeekDays(active, count)
+    : active;
   EXERCISE_GROUP_MAP = null;
   TIMED_NAMES = null;
 }
